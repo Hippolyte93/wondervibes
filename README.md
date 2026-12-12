@@ -1,2 +1,50 @@
-# wondervibes
-site web pour une entreprise de voyage
+# WonderVibes Getaway
+
+Site de l'agence de voyages WonderVibes Getaway (Lomé, Togo).
+
+## Stack
+
+- Next.js 16 (App Router) + Tailwind CSS 4
+- GSAP ScrollTrigger pour l'accueil animé au défilement
+- Three.js via react-three-fiber pour le globe 3D (version légère sans 3D sur mobile, en mouvement réduit ou sans WebGL)
+- Supabase (prévu) pour les voyages et les réservations : voir `supabase/schema.sql`
+- Paiement : mode démo par défaut, intégration FedaPay (T-Money, Flooz, carte) prête pour le sandbox
+- Hébergement : Vercel
+
+## Démarrer
+
+```bash
+npm install
+cp .env.example .env.local   # facultatif
+npm run dev
+```
+
+Ouvrir http://localhost:3000.
+
+## Pages
+
+| Route | Contenu |
+| --- | --- |
+| `/` | Accueil : globe 3D, l'avion suit le parcours au défilement |
+| `/voyages` | Prochains départs |
+| `/voyages/[slug]` | Détail d'un voyage : programme, inclus, galerie, affiche, « Réserver ma place » |
+| `/reserver` | Formulaire de réservation et choix du paiement |
+| `/reserver/confirmation` | Référence de réservation |
+| `/a-propos` | Présentation de l'agence |
+| `/tiktok` | Mur TikTok (@wondervibesgetaway) |
+| `/contact` | Coordonnées, bouton WhatsApp, message |
+
+## Modifier les voyages
+
+Les voyages sont dans `src/lib/trips.ts` (repris des affiches). Les images sont dans `public/posters` (affiche complète),
+`public/covers` (photo principale) et `public/gallery`.
+
+## Paiement
+
+`POST /api/bookings` valide la réservation, recalcule le montant côté serveur, l'enregistre dans Supabase si configuré,
+puis démarre le paiement :
+
+- `PAYMENT_PROVIDER=demo` (défaut) : aucune transaction, le client finalise sur WhatsApp.
+- `PAYMENT_PROVIDER=fedapay` + `FEDAPAY_SECRET_KEY` : création d'une transaction FedaPay et redirection vers la page de paiement.
+
+Le webhook `/api/payments/webhook` est un squelette : vérifier la signature et mettre à jour la réservation avant la mise en production.

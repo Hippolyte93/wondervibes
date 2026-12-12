@@ -1,0 +1,216 @@
+// Données des voyages, reprises des affiches WonderVibes Getaway.
+// Plus tard, elles pourront venir de la table `trips` de Supabase (voir supabase/schema.sql).
+
+export type Trip = {
+  slug: string;
+  title: string;
+  country: string;
+  startDate: string; // ISO (AAAA-MM-JJ)
+  endDate: string;
+  datesLabel: string;
+  nights: number;
+  price: number; // FCFA par personne
+  pitch: string;
+  included: string[];
+  programme: string[];
+  note?: string;
+  poster: string;
+  cover: string;
+  gallery: string[];
+  coords: { lat: number; lon: number };
+};
+
+const img = (slug: string) => ({
+  poster: `/posters/${slug}.jpg`,
+  cover: `/covers/${slug}.jpg`,
+  gallery: [1, 2, 3].map((n) => `/gallery/${slug}-${n}.jpg`),
+});
+
+export const departure = { name: "Lomé", coords: { lat: 6.13, lon: 1.22 } };
+
+export const trips: Trip[] = [
+  {
+    slug: "safari-valley",
+    title: "Safari Valley",
+    country: "Ghana",
+    startDate: "2027-01-08",
+    endDate: "2027-01-10",
+    datesLabel: "Du 8 au 10 janvier",
+    nights: 2,
+    price: 250_000,
+    pitch:
+      "Un week-end de pure détente dans l'un des complexes les plus luxueux du Ghana. Une aventure entre safari, cascades, activités récréatives, visites guidées et repos.",
+    included: [
+      "Le déplacement aller-retour depuis Lomé",
+      "Deux nuitées à Safari Valley",
+      "Les petits déjeuners",
+      "L'accès à la piscine",
+      "Une assistance durant tout le séjour",
+    ],
+    programme: [
+      "Safari dans trois parcs animaliers",
+      "Golf, badminton et volley",
+      "Visite des chutes d'Asenema",
+      "Visite guidée du complexe",
+    ],
+    ...img("safari-valley"),
+    coords: { lat: 6.25, lon: 0.0 },
+  },
+  {
+    slug: "ada-treasure-island",
+    title: "Ada × Treasure Island",
+    country: "Ghana",
+    startDate: "2027-01-16",
+    endDate: "2027-01-17",
+    datesLabel: "Du 16 au 17 janvier",
+    nights: 1,
+    price: 95_000,
+    pitch:
+      "Deux jours pour s'évader, respirer et profiter autrement : les paysages paisibles d'Ada, la détente au bord de l'eau et un day trip à Treasure Island.",
+    included: [
+      "Le déplacement aller-retour depuis Lomé",
+      "Une nuitée à Ada",
+      "Le petit déjeuner",
+      "Une assistance durant tout le séjour",
+    ],
+    programme: [
+      "Day trip à Treasure Island",
+      "Accès à la piscine et aux activités récréatives",
+      "Balade en bateau",
+      "Visite d'un parc animalier",
+      "Jetski (en supplément)",
+    ],
+    note: "Le jetski est proposé avec des frais supplémentaires.",
+    ...img("ada-treasure-island"),
+    coords: { lat: 5.78, lon: 0.63 },
+  },
+  {
+    slug: "accra-akosombo",
+    title: "Accra × Akosombo",
+    country: "Ghana",
+    startDate: "2027-01-29",
+    endDate: "2027-01-31",
+    datesLabel: "Du 29 au 31 janvier",
+    nights: 2,
+    price: 150_000,
+    pitch:
+      "Accra pour son énergie, Akosombo pour sa sérénité. Deux escales, de belles découvertes et une nouvelle façon de profiter du Ghana.",
+    included: [
+      "Le déplacement aller-retour depuis Lomé",
+      "Deux nuitées à Accra",
+      "Les petits déjeuners",
+      "Une assistance durant tout le séjour",
+    ],
+    programme: [
+      "Day trip à Akosombo",
+      "Kayak à Senchi",
+      "Balade en bateau",
+      "Visite de sites touristiques",
+      "Accra by night",
+    ],
+    ...img("accra-akosombo"),
+    coords: { lat: 5.6, lon: -0.19 },
+  },
+  {
+    slug: "cape-town",
+    title: "Cape Town",
+    country: "Afrique du Sud",
+    startDate: "2027-04-06",
+    endDate: "2027-04-14",
+    datesLabel: "Du 6 au 14 avril",
+    nights: 8,
+    price: 1_500_000,
+    pitch:
+      "Là où les horizons inspirent. Entre océan, montagnes majestueuses et adresses pleines de charme, une ville qui ne ressemble à aucune autre.",
+    included: [
+      "Le billet d'avion aller-retour",
+      "L'hébergement en hôtel 4 étoiles",
+      "Les frais de visa",
+      "Les frais d'assurance",
+      "Les petits déjeuners",
+      "Un guide et une assistance durant le séjour",
+    ],
+    programme: [
+      "Tours dans les vignobles",
+      "Téléphérique de Table Mountain",
+      "Kayak avec les dauphins",
+      "Balade en quad dans les dunes",
+      "Visite de sites touristiques",
+    ],
+    ...img("cape-town"),
+    coords: { lat: -33.92, lon: 18.42 },
+  },
+  {
+    slug: "axim",
+    title: "Axim",
+    country: "Ghana",
+    startDate: "2027-07-22",
+    endDate: "2027-07-25",
+    datesLabel: "Du 22 au 25 juillet",
+    nights: 3,
+    price: 350_000,
+    pitch:
+      "La perle de la côte ghanéenne, où plages de sable fin et eaux turquoise vous invitent à la détente.",
+    included: [
+      "Le déplacement aller-retour depuis Lomé",
+      "Le billet d'avion aller-retour Accra – Takoradi",
+      "Deux nuitées à Axim",
+      "Une nuitée à Accra",
+      "Les petits déjeuners",
+      "Une assistance durant le séjour",
+    ],
+    programme: [
+      "Visite du Fort Antonio",
+      "Day trip à Lou Moon Beach Resort",
+      "Balade en bateau",
+    ],
+    ...img("axim"),
+    coords: { lat: 4.87, lon: -2.24 },
+  },
+  {
+    slug: "abidjan-assinie",
+    title: "Abidjan × Assinie",
+    country: "Côte d'Ivoire",
+    startDate: "2027-08-18",
+    endDate: "2027-08-23",
+    datesLabel: "Du 18 au 23 août",
+    nights: 5,
+    price: 700_000,
+    pitch:
+      "Un voyage, deux ambiances. L'énergie d'Abidjan et les plages paradisiaques d'Assinie, avec des expériences premium.",
+    included: [
+      "Le billet d'avion aller-retour",
+      "Trois nuitées à Abidjan",
+      "Deux nuitées à Assinie",
+      "Les déplacements durant le séjour",
+      "Une assistance durant tout le séjour",
+    ],
+    programme: [
+      "Atelier batik",
+      "Visite de sites touristiques",
+      "Visite du Centre artisanal d'Abidjan",
+      "Brunch d'Akoula",
+      "Balade en bateau",
+    ],
+    ...img("abidjan-assinie"),
+    coords: { lat: 5.36, lon: -4.01 },
+  },
+];
+
+export function getTrip(slug: string) {
+  return trips.find((t) => t.slug === slug);
+}
+
+/** Ordre du parcours sur le globe : petits sauts depuis Lomé, puis le grand vol vers Cape Town. */
+export const journeyOrder = [
+  "ada-treasure-island",
+  "safari-valley",
+  "accra-akosombo",
+  "axim",
+  "abidjan-assinie",
+  "cape-town",
+];
+
+export function shortDate(iso: string) {
+  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(iso + "T12:00:00"));
+}
