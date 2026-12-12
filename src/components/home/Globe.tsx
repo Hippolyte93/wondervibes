@@ -1,13 +1,13 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Billboard, Line, useTexture } from "@react-three/drei";
-import { Suspense, useEffect, useMemo, useRef, type RefObject } from "react";
+import { Line } from "@react-three/drei";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { AFRICA_OUTLINE, MADAGASCAR_OUTLINE } from "./africa";
 import { journeyState } from "./journey";
 
-export type GlobeStop = { lat: number; lon: number; image?: string };
+export type GlobeStop = { lat: number; lon: number };
 
 const R = 1;
 const FLAME = "#f25a06";
@@ -219,74 +219,6 @@ function Marker({ position, index, activeRef, home }: { position: THREE.Vector3;
   );
 }
 
-/** Photo de la destination qui sort du globe au-dessus de l'escale active. */
-function PhotoCards({
-  stops,
-  vecs,
-  activeRef,
-  progressRef,
-}: {
-  stops: GlobeStop[];
-  vecs: THREE.Vector3[];
-  activeRef: RefObject<number>;
-  progressRef: RefObject<number>;
-}) {
-  const withImage = useMemo(() => stops.map((s, k) => ({ ...s, k })).filter((s) => s.image), [stops]);
-  const textures = useTexture(withImage.map((s) => s.image!));
-  const refs = useRef<(THREE.Group | null)[]>([]);
-  useEffect(() => {
-    textures.forEach((t) => {
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 8;
-      t.needsUpdate = true;
-    });
-  }, [textures]);
-  useFrame(({ clock }) => {
-    const { t } = journeyState(progressRef.current ?? 0, vecs.length);
-    const resting = Math.sin(Math.PI * t) < 0.35;
-    refs.current.forEach((g, n) => {
-      if (!g) return;
-      const k = withImage[n].k;
-      const target = activeRef.current === k && resting ? 1 : 0;
-      const s = THREE.MathUtils.lerp(g.scale.x, target, 0.1);
-      g.scale.setScalar(Math.max(s, 0.0001));
-      g.visible = s > 0.01;
-      g.position.copy(vecs[k]).multiplyScalar(1.3 + Math.sin(clock.elapsedTime * 1.4) * 0.008);
-    });
-  });
-  return (
-    <>
-      {withImage.map((s, n) => {
-        const tex = textures[n];
-        const img = tex.image as HTMLImageElement | undefined;
-        const aspect = img?.width ? img.width / img.height : 2;
-        const w = 0.46;
-        const h = w / aspect;
-        return (
-          <group
-            key={s.k}
-            ref={(el) => {
-              refs.current[n] = el;
-            }}
-            scale={0.0001}
-          >
-            <Billboard>
-              <mesh position={[0, 0, -0.002]}>
-                <planeGeometry args={[w + 0.03, h + 0.03]} />
-                <meshBasicMaterial color="#fdf7e7" />
-              </mesh>
-              <mesh>
-                <planeGeometry args={[w, h]} />
-                <meshBasicMaterial map={tex} toneMapped={false} />
-              </mesh>
-            </Billboard>
-          </group>
-        );
-      })}
-    </>
-  );
-}
-
 /* ---------- Avion et traînée ---------- */
 
 function Plane({ planeRef }: { planeRef: RefObject<THREE.Group | null> }) {
@@ -455,9 +387,6 @@ function Scene({ stops, progressRef, activeRef }: { stops: GlobeStop[]; progress
         <Marker key={k} position={p} index={k} activeRef={activeRef} home={k === 0} />
       ))}
       <Clouds />
-      <Suspense fallback={null}>
-        <PhotoCards stops={stops} vecs={vecs} activeRef={activeRef} progressRef={progressRef} />
-      </Suspense>
       <instancedMesh ref={trailRef} args={[undefined, undefined, TRAIL]} frustumCulled={false}>
         <sphereGeometry args={[1, 8, 8]} />
         <meshBasicMaterial color="#ffffff" transparent opacity={0.85} />

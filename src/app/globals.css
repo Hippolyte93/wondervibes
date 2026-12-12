@@ -59,3 +59,20 @@ h3 {
   border-radius: 1.25rem;
   box-shadow: 0 0 0 4px #f9c9a6;
 }
+
+@keyframes kenburns {
+  from {
+    transform: scale(1) translate(0, 0);
+  }
+  to {
+    transform: scale(1.12) translate(-2%, -1.5%);
+  }
+}
+.animate-kenburns {
+  animation: kenburns 14s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-kenburns {
+    animation: none;
+  }
+}

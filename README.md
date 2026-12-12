@@ -48,3 +48,8 @@ puis démarre le paiement :
 - `PAYMENT_PROVIDER=fedapay` + `FEDAPAY_SECRET_KEY` : création d'une transaction FedaPay et redirection vers la page de paiement.
 
 Le webhook `/api/payments/webhook` est un squelette : vérifier la signature et mettre à jour la réservation avant la mise en production.
+
+## Photos d'ambiance
+
+Les photos de `public/destinations` viennent d'Unsplash (licence Unsplash : usage commercial libre, sans autorisation).
+Les auteurs sont crédités sur chaque fiche voyage et listés dans `src/lib/trips.ts` (champ `ambiance`).

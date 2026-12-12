@@ -11,13 +11,14 @@ import { departure, getTrip, journeyOrder, type Trip } from "@/lib/trips";
 import { formatFcfa } from "@/lib/site";
 import { TripTag } from "@/components/TripCard";
 import { journeyState } from "./journey";
+import { DestinationCollage } from "./DestinationCollage";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const Globe = dynamic(() => import("./Globe"), { ssr: false });
 
 const journeyTrips = journeyOrder.map((slug) => getTrip(slug)!) as Trip[];
-const stops = [departure.coords, ...journeyTrips.map((t) => ({ ...t.coords, image: t.cover }))];
+const stops = [departure.coords, ...journeyTrips.map((t) => t.coords)];
 
 let cached3D: boolean | null = null;
 function canUse3D() {
@@ -84,6 +85,8 @@ function Journey3D() {
   const progressRef = useRef(0);
   const activeRef = useRef(0);
   const [active, setActive] = useState(0);
+  const [resting, setResting] = useState(true);
+  const restingRef = useRef(true);
 
   useGSAP(
     () => {
@@ -94,7 +97,12 @@ function Journey3D() {
         scrollTrigger: { trigger: sectionRef.current, start: "top top", end: "bottom bottom", scrub: 1 },
         onUpdate: () => {
           progressRef.current = proxy.p;
-          const a = journeyState(proxy.p, stops.length).active;
+          const { active: a, t } = journeyState(proxy.p, stops.length);
+          const r = Math.sin(Math.PI * t) < 0.3;
+          if (r !== restingRef.current) {
+            restingRef.current = r;
+            setResting(r);
+          }
           if (a !== activeRef.current) {
             activeRef.current = a;
             setActive(a);
@@ -124,6 +132,19 @@ function Journey3D() {
       <div className="journey-sky sticky top-0 h-svh overflow-hidden bg-[linear-gradient(180deg,#bfe0fb_0%,#e6f1f7_25%,#fdf7e7_50%,#fde3b8_75%,#f9c58a_100%)] bg-[length:100%_300%]">
         <div className="absolute inset-0">
           <Globe stops={stops} progressRef={progressRef} activeRef={activeRef} />
+        </div>
+        {/* Photos de la destination : à droite sur grand écran, en haut sur mobile ; masquées pendant le vol. */}
+        <div className="absolute inset-x-5 top-24 h-[34vh] md:inset-x-auto md:right-[4%] md:top-1/2 md:h-[70vh] md:w-[50%] md:-translate-y-[46%]">
+          {journeyTrips.map((trip, k) => (
+            <div key={trip.slug} className="hidden md:block">
+              <DestinationCollage photos={trip.ambiance} visible={active === k + 1 && resting} />
+            </div>
+          ))}
+          {journeyTrips.map((trip, k) => (
+            <div key={trip.slug} className="md:hidden">
+              <DestinationCollage photos={trip.ambiance} visible={active === k + 1 && resting} compact />
+            </div>
+          ))}
         </div>
         <div className="pointer-events-none relative mx-auto flex h-full max-w-6xl items-end px-4 pb-24 pt-20 md:items-center md:px-5 md:pb-0">
           <div className="relative min-h-[15rem] w-full md:min-h-[26rem] md:w-[42%]">

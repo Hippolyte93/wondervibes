@@ -50,14 +50,14 @@ export function InstagramEmbed() {
     if (featuredInstagramPosts.length) loadScript("instagram-embed-script", "https://www.instagram.com/embed.js");
   }, []);
   return (
-    <div className="space-y-8">
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
       {featuredInstagramPosts.map((url) => (
         <blockquote
           key={url}
           className="instagram-media"
           data-instgrm-permalink={url}
           data-instgrm-version="14"
-          style={{ maxWidth: 540, minWidth: 288, width: "100%", margin: 0 }}
+          style={{ maxWidth: 540, minWidth: 240, width: "100%", margin: 0, background: "#fff", borderRadius: 12 }}
         >
           <a href={url} target="_blank" rel="noopener noreferrer">
             Voir cette publication sur Instagram

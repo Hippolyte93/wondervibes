@@ -1,0 +1,51 @@
+import Image from "next/image";
+import type { Photo } from "@/lib/trips";
+
+// Emplacements des photos (en % du cadre), du plus grand au plus petit.
+const SLOTS = [
+  { box: "left-[2%] top-[8%] w-[72%] h-[62%]", rotate: -2, main: true },
+  { box: "right-0 top-0 w-[36%] h-[44%]", rotate: 4 },
+  { box: "left-[18%] bottom-0 w-[40%] h-[40%]", rotate: 3 },
+  { box: "right-[3%] bottom-[4%] w-[32%] h-[36%]", rotate: -4 },
+];
+
+/** Grand affichage de photos de la destination, à côté du cadre « Trip ». */
+export function DestinationCollage({ photos, visible, compact = false }: { photos: Photo[]; visible: boolean; compact?: boolean }) {
+  const shown = photos.slice(0, compact ? 2 : 4);
+  return (
+    <div aria-hidden={!visible} className="pointer-events-none absolute inset-0">
+      {shown.map((p, k) => {
+        const slot = SLOTS[k];
+        return (
+          <figure
+            key={p.src}
+            className={`absolute ${slot.box} bg-cream p-2 pb-3 shadow-2xl shadow-ink/30 transition-all ease-out md:p-2.5 md:pb-4`}
+            style={{
+              opacity: visible ? 1 : 0,
+              transform: visible
+                ? `translateY(0) rotate(${slot.rotate}deg) scale(1)`
+                : `translateY(48px) rotate(${slot.rotate * 2.5}deg) scale(0.88)`,
+              transitionDuration: visible ? "800ms" : "350ms",
+              transitionDelay: visible ? `${150 + k * 140}ms` : "0ms",
+            }}
+          >
+            <div className="relative h-full w-full overflow-hidden">
+              <Image
+                src={p.src}
+                alt={p.alt}
+                fill
+                sizes={slot.main ? "(min-width: 900px) 40vw, 90vw" : "(min-width: 900px) 20vw, 45vw"}
+                className={`object-cover ${slot.main && visible ? "animate-kenburns" : ""}`}
+              />
+            </div>
+            {slot.main && !compact && (
+              <figcaption className="absolute -top-5 left-1 text-[11px] text-ink/70">
+                {p.alt} (photo {p.credit}, Unsplash)
+              </figcaption>
+            )}
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
