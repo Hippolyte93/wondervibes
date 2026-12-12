@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { InstagramEmbed, TikTokEmbed } from "@/components/SocialEmbeds";
+import { InstagramEmbed, InstagramProfileEmbed, TikTokEmbed } from "@/components/SocialEmbeds";
 import { site } from "@/lib/site";
 import { featuredInstagramPosts } from "@/lib/social";
 
@@ -62,20 +62,26 @@ export default function ReseauxPage() {
       </div>
 
       <section aria-labelledby="videos" className="mt-16">
-        <h2 id="videos" className="text-3xl font-extrabold">Les dernières vidéos TikTok</h2>
-        <div className="mt-6 min-h-[28rem]">
+        <h2 id="videos" className="text-center text-3xl font-extrabold">Sur TikTok</h2>
+        <div className="mx-auto mt-6 flex min-h-[28rem] w-full max-w-5xl justify-center">
           <TikTokEmbed />
         </div>
       </section>
 
-      {featuredInstagramPosts.length > 0 && (
-        <section aria-labelledby="insta" className="mt-16">
-          <h2 id="insta" className="text-3xl font-extrabold">Sur Instagram</h2>
-          <div className="mt-6">
-            <InstagramEmbed />
+      <section aria-labelledby="insta" className="mt-16">
+        <h2 id="insta" className="text-center text-3xl font-extrabold">Sur Instagram</h2>
+        <div className="mx-auto mt-6 flex w-full justify-center">
+          <InstagramProfileEmbed />
+        </div>
+        {featuredInstagramPosts.length > 0 && (
+          <div className="mt-10">
+            <h3 className="text-center text-2xl font-extrabold">Nos derniers reels</h3>
+            <div className="mt-6">
+              <InstagramEmbed />
+            </div>
           </div>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   );
 }
