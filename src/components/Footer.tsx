@@ -27,6 +27,7 @@ export function Footer() {
             <li><a className="hover:underline" href={`mailto:${site.email}`}>{site.email}</a></li>
             <li><a className="hover:underline" href={whatsappLink()} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
             <li><a className="hover:underline" href={site.tiktokUrl} target="_blank" rel="noopener noreferrer">TikTok @{site.tiktokHandle}</a></li>
+            <li><a className="hover:underline" href={site.instagramUrl} target="_blank" rel="noopener noreferrer">Instagram @{site.instagramHandle}</a></li>
           </ul>
         </div>
         <div>
@@ -34,6 +35,7 @@ export function Footer() {
           <ul className="mt-3 space-y-2 text-cream/90">
             <li><Link className="hover:underline" href="/voyages">Prochains voyages</Link></li>
             <li><Link className="hover:underline" href="/reserver">Réserver</Link></li>
+            <li><Link className="hover:underline" href="/reseaux">Réseaux</Link></li>
             <li><Link className="hover:underline" href="/a-propos">À propos</Link></li>
             <li><Link className="hover:underline" href="/contact">Contact</Link></li>
           </ul>

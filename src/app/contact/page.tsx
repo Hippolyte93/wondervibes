@@ -35,6 +35,10 @@ export default function ContactPage() {
             <dd><a className="text-lg hover:underline" href={site.tiktokUrl} target="_blank" rel="noopener noreferrer">@{site.tiktokHandle}</a></dd>
           </div>
           <div>
+            <dt className="font-display font-bold text-sky">Instagram</dt>
+            <dd><a className="text-lg hover:underline" href={site.instagramUrl} target="_blank" rel="noopener noreferrer">@{site.instagramHandle}</a></dd>
+          </div>
+          <div>
             <dt className="font-display font-bold text-sky">Ville</dt>
             <dd className="text-lg">{site.city}</dd>
           </div>

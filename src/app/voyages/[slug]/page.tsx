@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Gallery } from "@/components/Gallery";
 import { TripTag } from "@/components/TripCard";
 import { WhatsAppIcon } from "@/components/WhatsAppButton";
 import { getTrip, trips } from "@/lib/trips";
@@ -26,7 +27,7 @@ export default async function TripPage({ params }: PageProps<"/voyages/[slug]">)
   return (
     <article>
       <div className="mx-auto max-w-6xl px-5 pt-6">
-        <div className="torn-photo relative h-[38vh] min-h-56 max-h-[26rem] overflow-hidden">
+        <div className="torn-photo relative h-[50vh] min-h-64 max-h-[34rem] overflow-hidden">
           <Image src={trip.cover} alt={`${trip.title}, ${trip.country}`} fill priority sizes="(min-width: 1152px) 1152px, 100vw" className="object-cover" />
         </div>
       </div>
@@ -70,18 +71,14 @@ export default async function TripPage({ params }: PageProps<"/voyages/[slug]">)
 
           <section aria-labelledby="galerie" className="mt-14">
             <h2 id="galerie" className="text-3xl font-extrabold">En images</h2>
-            <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
-              {trip.gallery.map((src, k) => (
-                <div key={src} className={`torn-photo relative aspect-[4/3] overflow-hidden ${k === 1 ? "md:rotate-1" : k === 2 ? "md:-rotate-1" : ""}`}>
-                  <Image src={src} alt={`${trip.title}, photo ${k + 1}`} fill sizes="(min-width: 768px) 30vw, 50vw" className="object-cover" />
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section aria-labelledby="affiche" className="mt-14">
-            <h2 id="affiche" className="text-3xl font-extrabold">L&apos;affiche du voyage</h2>
-            <Image src={trip.poster} alt={`Affiche du voyage ${trip.title}`} width={905} height={1280} className="mt-6 w-full max-w-md rounded-xl shadow-xl shadow-ink/15" />
+            <Gallery
+              className="mt-6 grid gap-5 sm:grid-cols-2"
+              photos={[
+                { src: trip.cover, alt: `${trip.title}, ${trip.country}`, width: 1600, height: 770, thumbClass: "aspect-[2/1] sm:col-span-2" },
+                ...trip.gallery.map((src, k) => ({ src, alt: `${trip.title}, photo ${k + 1}`, width: 900, height: 560 })),
+                { src: trip.poster, alt: `Affiche du voyage ${trip.title}`, width: 905, height: 1280, thumbClass: "aspect-[905/1280]", contain: true },
+              ]}
+            />
           </section>
         </div>
 

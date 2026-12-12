@@ -7,7 +7,7 @@ import { Logo } from "./Logo";
 
 const nav = [
   { href: "/voyages", label: "Voyages" },
-  { href: "/tiktok", label: "TikTok" },
+  { href: "/reseaux", label: "Réseaux" },
   { href: "/a-propos", label: "À propos" },
   { href: "/contact", label: "Contact" },
 ];

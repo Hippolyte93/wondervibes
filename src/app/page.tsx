@@ -3,7 +3,7 @@ import { JourneyHero } from "@/components/home/JourneyHero";
 import { TripCard } from "@/components/TripCard";
 import { WhatsAppIcon } from "@/components/WhatsAppButton";
 import { trips } from "@/lib/trips";
-import { site, whatsappLink } from "@/lib/site";
+import { whatsappLink } from "@/lib/site";
 
 const steps = [
   { title: "Choisissez votre voyage", text: "Dates, programme et prix sont affichés pour chaque départ." },
@@ -52,9 +52,9 @@ export default function Home() {
         <div className="rounded-3xl bg-ink p-8 text-cream md:p-10">
           <h2 className="text-3xl font-extrabold text-sun">Les voyages en vidéo</h2>
           <p className="mt-3 max-w-sm text-cream/80">
-            Ambiance, coulisses et souvenirs des derniers groupes sur notre TikTok @{site.tiktokHandle}.
+            Ambiance, coulisses et souvenirs des derniers groupes sur TikTok et Instagram.
           </p>
-          <Link href="/tiktok" className="mt-6 inline-block rounded-full bg-cream px-6 py-3 font-semibold text-ink hover:bg-sun">
+          <Link href="/reseaux" className="mt-6 inline-block rounded-full bg-cream px-6 py-3 font-semibold text-ink hover:bg-sun">
             Voir nos vidéos
           </Link>
         </div>

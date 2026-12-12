@@ -6,6 +6,9 @@ export const site = {
   email: "wondervibesgetaway@gmail.com",
   tiktokHandle: "wondervibesgetaway",
   tiktokUrl: "https://www.tiktok.com/@wondervibesgetaway",
+  instagramHandle: "wondervibesgetaway_",
+  instagramUrl: "https://www.instagram.com/wondervibesgetaway_/",
+  // facebookUrl: à ajouter quand la page sera prête
 };
 
 export function whatsappLink(message?: string) {

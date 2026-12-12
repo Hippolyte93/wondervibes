@@ -17,7 +17,7 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
 const Globe = dynamic(() => import("./Globe"), { ssr: false });
 
 const journeyTrips = journeyOrder.map((slug) => getTrip(slug)!) as Trip[];
-const stops = [departure.coords, ...journeyTrips.map((t) => t.coords)];
+const stops = [departure.coords, ...journeyTrips.map((t) => ({ ...t.coords, image: t.cover }))];
 
 let cached3D: boolean | null = null;
 function canUse3D() {
@@ -25,7 +25,9 @@ function canUse3D() {
   return cached3D;
 }
 function detect3D() {
-  if (!window.matchMedia("(min-width: 900px)").matches) return false;
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  if (nav.connection?.saveData) return false;
+  if (nav.deviceMemory !== undefined && nav.deviceMemory < 3) return false;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
   try {
     const c = document.createElement("canvas");
@@ -39,10 +41,10 @@ function Intro({ compact = false }: { compact?: boolean }) {
   return (
     <div>
       <p className="font-script text-3xl text-flame">Au départ de Lomé</p>
-      <h1 className={`mt-2 font-extrabold ${compact ? "text-[2.6rem] sm:text-5xl" : "text-5xl xl:text-6xl"}`}>
+      <h1 className={`mt-2 font-extrabold ${compact ? "text-[2.6rem] sm:text-5xl" : "text-4xl md:text-5xl xl:text-6xl"}`}>
         Vous faites la valise. On s&apos;occupe du reste.
       </h1>
-      <p className="mt-5 max-w-md text-lg text-ink/80">
+      <p className={`mt-5 max-w-md text-lg text-ink/80 ${compact ? "" : "hidden sm:block"}`}>
         Week-ends et séjours en groupe au Ghana, en Côte d&apos;Ivoire et jusqu&apos;à Cape Town : transport,
         hôtel, activités et assistance compris.
       </p>
@@ -61,22 +63,17 @@ function Intro({ compact = false }: { compact?: boolean }) {
 function StopPanel({ trip }: { trip: Trip }) {
   return (
     <div>
-      <div className="torn-photo relative aspect-[33/16] w-full max-w-md overflow-hidden">
-        <Image src={trip.cover} alt="" fill sizes="28rem" className="object-cover" />
-      </div>
-      <div className="mt-4">
-        <TripTag />
-        <h2 className="-mt-1 text-5xl font-extrabold uppercase">{trip.title}</h2>
-        <p className="mt-2 text-lg font-semibold">
-          {trip.datesLabel}, {trip.country}
-        </p>
-        <p className="mt-3 max-w-md text-ink/80">{trip.pitch}</p>
-        <div className="mt-5 flex flex-wrap items-center gap-4">
-          <p className="price-badge px-4 py-2 font-display text-xl font-extrabold">{formatFcfa(trip.price)}</p>
-          <Link href={`/voyages/${trip.slug}`} className="font-semibold text-sky underline underline-offset-4 hover:text-sky-deep">
-            Découvrir le voyage
-          </Link>
-        </div>
+      <TripTag />
+      <h2 className="-mt-1 text-4xl font-extrabold uppercase md:text-5xl">{trip.title}</h2>
+      <p className="mt-2 text-lg font-semibold">
+        {trip.datesLabel}, {trip.country}
+      </p>
+      <p className="mt-3 hidden max-w-md text-ink/80 sm:block">{trip.pitch}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <p className="price-badge px-4 py-2 font-display text-xl font-extrabold">{formatFcfa(trip.price)}</p>
+        <Link href={`/voyages/${trip.slug}`} className="font-semibold text-sky underline underline-offset-4 hover:text-sky-deep">
+          Découvrir le voyage
+        </Link>
       </div>
     </div>
   );
@@ -85,8 +82,8 @@ function StopPanel({ trip }: { trip: Trip }) {
 function Journey3D() {
   const sectionRef = useRef<HTMLElement>(null);
   const progressRef = useRef(0);
-  const [active, setActive] = useState(0);
   const activeRef = useRef(0);
+  const [active, setActive] = useState(0);
 
   useGSAP(
     () => {
@@ -94,7 +91,7 @@ function Journey3D() {
       gsap.to(proxy, {
         p: 1,
         ease: "none",
-        scrollTrigger: { trigger: sectionRef.current, start: "top top", end: "bottom bottom", scrub: 0.8 },
+        scrollTrigger: { trigger: sectionRef.current, start: "top top", end: "bottom bottom", scrub: 1 },
         onUpdate: () => {
           progressRef.current = proxy.p;
           const a = journeyState(proxy.p, stops.length).active;
@@ -104,6 +101,12 @@ function Journey3D() {
           }
         },
       });
+      // Le ciel se réchauffe au fil du voyage.
+      gsap.fromTo(
+        ".journey-sky",
+        { backgroundPosition: "50% 0%" },
+        { backgroundPosition: "50% 100%", ease: "none", scrollTrigger: { trigger: sectionRef.current, start: "top top", end: "bottom bottom", scrub: 1 } },
+      );
     },
     { scope: sectionRef },
   );
@@ -117,35 +120,40 @@ function Journey3D() {
   };
 
   return (
-    <section ref={sectionRef} aria-label="Le parcours WonderVibes" style={{ height: `${stops.length * 90}vh` }} className="relative">
-      <div className="sticky top-0 h-svh overflow-hidden">
-        <div className="absolute inset-y-0 right-0 w-[58%]">
-          <Globe stops={stops} progressRef={progressRef} />
+    <section ref={sectionRef} aria-label="Le parcours WonderVibes" style={{ height: `${stops.length * 100}vh` }} className="relative">
+      <div className="journey-sky sticky top-0 h-svh overflow-hidden bg-[linear-gradient(180deg,#bfe0fb_0%,#e6f1f7_25%,#fdf7e7_50%,#fde3b8_75%,#f9c58a_100%)] bg-[length:100%_300%]">
+        <div className="absolute inset-0">
+          <Globe stops={stops} progressRef={progressRef} activeRef={activeRef} />
         </div>
-        <div className="relative mx-auto flex h-full max-w-6xl items-center px-5 pt-16">
-          <div className="relative w-[40%] min-h-[30rem]">
+        <div className="pointer-events-none relative mx-auto flex h-full max-w-6xl items-end px-4 pb-24 pt-20 md:items-center md:px-5 md:pb-0">
+          <div className="relative min-h-[15rem] w-full md:min-h-[26rem] md:w-[42%]">
             {[null, ...journeyTrips].map((trip, k) => (
               <div
                 key={k}
                 aria-hidden={active !== k}
                 inert={active !== k}
-                className={`absolute inset-0 flex items-center transition-all duration-500 ${
-                  active === k ? "translate-y-0 opacity-100" : k < active ? "-translate-y-6 opacity-0" : "translate-y-6 opacity-0"
+                className={`absolute inset-0 flex items-end transition-all duration-500 md:items-center ${
+                  active === k ? "pointer-events-auto translate-y-0 opacity-100" : k < active ? "-translate-y-8 opacity-0" : "translate-y-8 opacity-0"
                 }`}
               >
-                {trip ? <StopPanel trip={trip} /> : <Intro />}
+                <div className={trip ? "torn-photo w-full bg-cream/95 p-5 shadow-xl shadow-ink/10 md:p-8" : "w-full rounded-3xl bg-cream/85 p-6 shadow-xl shadow-ink/10 backdrop-blur md:p-9"}>
+                  {trip ? <StopPanel trip={trip} /> : <Intro />}
+                </div>
               </div>
             ))}
           </div>
         </div>
-        <nav aria-label="Escales" className="absolute bottom-8 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-white/90 p-1.5 shadow-lg shadow-ink/10 backdrop-blur">
+        <nav
+          aria-label="Escales"
+          className="absolute inset-x-3 bottom-5 mx-auto flex max-w-max gap-1 overflow-x-auto rounded-full bg-white/90 p-1.5 shadow-lg shadow-ink/10 backdrop-blur md:bottom-8"
+        >
           {["Lomé", ...journeyTrips.map((t) => t.title.split(" × ")[0])].map((label, k) => (
             <button
               key={label}
               type="button"
               onClick={() => goTo(k)}
               aria-current={active === k ? "step" : undefined}
-              className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
                 active === k ? "bg-flame text-white" : "text-ink hover:bg-sand"
               }`}
             >
@@ -153,6 +161,9 @@ function Journey3D() {
             </button>
           ))}
         </nav>
+        <p aria-hidden="true" className={`absolute bottom-20 left-1/2 -translate-x-1/2 text-sm font-semibold text-ink/60 transition-opacity md:bottom-24 ${active === 0 ? "opacity-100" : "opacity-0"}`}>
+          Faites défiler pour embarquer
+        </p>
       </div>
     </section>
   );
