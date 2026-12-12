@@ -39,7 +39,7 @@ export function DestinationCollage({ photos, visible, compact = false }: { photo
               />
             </div>
             {slot.main && !compact && (
-              <figcaption className="absolute -top-5 left-1 text-[11px] text-ink/70">
+              <figcaption className="absolute -top-7 left-0 rounded-full bg-cream/90 px-2.5 py-0.5 text-[11px] text-ink/75">
                 {p.alt} (photo {p.credit}, Unsplash)
               </figcaption>
             )}
