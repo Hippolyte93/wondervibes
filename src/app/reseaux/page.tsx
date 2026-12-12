@@ -63,7 +63,7 @@ export default function ReseauxPage() {
 
       <section aria-labelledby="videos" className="mt-16">
         <h2 id="videos" className="text-center text-3xl font-extrabold">Sur TikTok</h2>
-        <div className="mx-auto mt-6 flex min-h-[28rem] w-full max-w-5xl justify-center">
+        <div className="mx-auto mt-6 flex min-h-[28rem] w-full justify-center">
           <TikTokEmbed />
         </div>
       </section>

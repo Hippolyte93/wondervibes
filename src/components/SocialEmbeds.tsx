@@ -22,7 +22,7 @@ export function TikTokEmbed() {
         cite={site.tiktokUrl}
         data-unique-id={site.tiktokHandle}
         data-embed-type="creator"
-        style={{ maxWidth: 1000, minWidth: 288, width: "100%", margin: "0 auto" }}
+        style={{ maxWidth: 780, minWidth: 288, margin: "0 auto" }}
       >
         <section>
           <a target="_blank" rel="noopener noreferrer" href={`${site.tiktokUrl}?refer=creator_embed`}>
@@ -55,9 +55,9 @@ export function InstagramProfileEmbed() {
       className="instagram-media"
       data-instgrm-permalink={url}
       data-instgrm-version="14"
-      style={{ maxWidth: 658, minWidth: 288, width: "100%", margin: "0 auto", background: "#fff", borderRadius: 12, border: 0 }}
+      style={{ maxWidth: 658, minWidth: 288, width: "100%", margin: "0 auto", background: "transparent", border: 0, boxShadow: "none", padding: 0 }}
     >
-      <a href={site.instagramUrl} target="_blank" rel="noopener noreferrer" style={{ display: "block", padding: 24, textAlign: "center" }}>
+      <a href={site.instagramUrl} target="_blank" rel="noopener noreferrer" style={{ display: "block", textAlign: "center" }}>
         Voir le profil @{site.instagramHandle} sur Instagram
       </a>
     </blockquote>
