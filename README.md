@@ -35,6 +35,13 @@ Ouvrir http://localhost:3000.
 | `/tiktok` | Mur TikTok (@wondervibesgetaway) |
 | `/contact` | Coordonnées, bouton WhatsApp, message |
 
+## Espace admin
+
+`/admin` : connexion, tableau de bord (prochains départs, inscrits, places restantes), création et modification des
+voyages et de leurs dates, liste des inscrits par date (export Excel), inscription manuelle, suivi des demandes de devis.
+Les données viennent de Supabase (`src/lib/catalog.ts`) ; sans Supabase, le site affiche les voyages de `src/lib/trips.ts`.
+Mise en route pas à pas : [docs/admin-supabase.md](docs/admin-supabase.md).
+
 ## Modifier les voyages
 
 Les voyages sont dans `src/lib/trips.ts` (repris des affiches). Les images sont dans `public/posters` (affiche complète),
