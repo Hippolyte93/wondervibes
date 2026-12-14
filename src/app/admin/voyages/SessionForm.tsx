@@ -16,7 +16,7 @@ export function SessionForm({ tripSlug, session }: { tripSlug: string; session?:
   const err = (n: string) => e[n] && <span className="mt-1 block text-xs font-medium text-[#b42318]">{e[n]}</span>;
 
   return (
-    <form ref={form} onSubmit={keepValues(action)} className="mt-3 grid grid-cols-2 items-start gap-3 text-sm sm:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+    <form ref={form} action={action} onSubmit={keepValues(action)} className="mt-3 grid grid-cols-2 items-start gap-3 text-sm sm:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
       {session && <input type="hidden" name="id" value={session.id} />}
       <input type="hidden" name="trip_slug" value={tripSlug} />
       <label className="font-semibold">

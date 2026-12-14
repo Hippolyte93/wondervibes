@@ -8,7 +8,7 @@ import { btnPrimary, inputClass } from "../_components/ui";
 export function LoginForm() {
   const [state, action, pending] = useActionState(login, undefined);
   return (
-    <form onSubmit={keepValues(action)} className="mt-6 space-y-4">
+    <form action={action} onSubmit={keepValues(action)} className="mt-6 space-y-4">
       <label className="block text-sm font-semibold">
         E-mail
         <input name="email" type="email" autoComplete="username" required className={inputClass} />

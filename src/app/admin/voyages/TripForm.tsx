@@ -143,7 +143,7 @@ export function TripForm({ trip }: { trip?: TripRow }) {
   const aria = (n: string) => (e[n] ? { "aria-invalid": true, "aria-describedby": `${n}-error` } : {});
 
   return (
-    <form onSubmit={keepValues(action)} className="space-y-6">
+    <form action={action} onSubmit={keepValues(action)} className="space-y-6">
       {trip && <input type="hidden" name="original_slug" value={trip.slug} />}
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4 rounded-2xl border border-ink/10 bg-white p-5">

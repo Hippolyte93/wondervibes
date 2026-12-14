@@ -22,7 +22,7 @@ export function ParticipantForm({ sessionId, unitPrice }: { sessionId: string; u
   const err = (n: string) => e[n] && <span className="mt-1 block text-xs font-medium text-[#b42318]">{e[n]}</span>;
 
   return (
-    <form ref={form} onSubmit={keepValues(action)} className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+    <form ref={form} action={action} onSubmit={keepValues(action)} className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
       <input type="hidden" name="session_id" value={sessionId} />
       <label className="font-semibold">
         Prénom
