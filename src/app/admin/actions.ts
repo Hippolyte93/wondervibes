@@ -1,0 +1,283 @@
+"use server";
+
+import { refresh, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin, signIn, signOut } from "@/lib/admin/auth";
+import { CATALOG_TAG } from "@/lib/catalog";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { trips as staticTrips } from "@/lib/trips";
+
+export type FormState = { error?: string; errors?: Record<string, string>; ok?: string } | undefined;
+
+function db() {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase n'est pas configuré.");
+  return supabase;
+}
+
+const text = (fd: FormData, name: string, max = 200) => String(fd.get(name) ?? "").trim().slice(0, max);
+const lines = (fd: FormData, name: string) =>
+  String(fd.get(name) ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 30);
+const optInt = (v: string) => (v === "" ? null : Number(v));
+const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+function slugify(s: string) {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
+}
+
+// ─── Connexion ──────────────────────────────────────────────────────────────
+
+export async function login(_: FormState, fd: FormData): Promise<FormState> {
+  const email = text(fd, "email");
+  const error = await signIn(email, String(fd.get("password") ?? ""));
+  if (error) return { error };
+  redirect("/admin");
+}
+
+export async function logout() {
+  await signOut();
+  redirect("/admin/connexion");
+}
+
+// ─── Voyages ────────────────────────────────────────────────────────────────
+
+export async function saveTrip(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const original = text(fd, "original_slug");
+  const title = text(fd, "title");
+  const slug = original || slugify(text(fd, "slug") || title);
+  const country = text(fd, "country");
+  const price = Number(text(fd, "price"));
+  const lat = text(fd, "lat");
+  const lon = text(fd, "lon");
+
+  const errors: Record<string, string> = {};
+  if (!title) errors.title = "Donnez un nom au voyage.";
+  if (!slug) errors.title = "Donnez un nom au voyage.";
+  if (!country) errors.country = "Indiquez le pays.";
+  if (!Number.isInteger(price) || price <= 0) errors.price = "Indiquez un prix en FCFA, sans espace ni point.";
+  if ((lat || lon) && (isNaN(Number(lat)) || isNaN(Number(lon)))) errors.lat = "Latitude et longitude doivent être des nombres.";
+  if (Object.keys(errors).length) return { errors };
+
+  const row = {
+    slug,
+    title,
+    country,
+    price_fcfa: price,
+    pitch: text(fd, "pitch", 1500),
+    included: lines(fd, "included"),
+    programme: lines(fd, "programme"),
+    note: text(fd, "note", 500) || null,
+    poster_url: text(fd, "poster_url", 500) || null,
+    cover_url: text(fd, "cover_url", 500) || null,
+    gallery: lines(fd, "gallery"),
+    lat: lat ? Number(lat) : null,
+    lon: lon ? Number(lon) : null,
+    published: fd.get("published") === "on",
+    updated_at: new Date().toISOString(),
+  };
+
+  const supabase = db();
+  if (original) {
+    const { error } = await supabase.from("trips").update(row).eq("slug", original);
+    if (error) return { error: error.message };
+  } else {
+    const exists = await supabase.from("trips").select("slug").eq("slug", slug).maybeSingle();
+    if (exists.data) return { errors: { title: "Un voyage porte déjà ce nom. Choisissez-en un autre." } };
+    const { error } = await supabase.from("trips").insert(row);
+    if (error) return { error: error.message };
+  }
+  updateTag(CATALOG_TAG);
+  if (!original) redirect(`/admin/voyages/${slug}?nouveau=1`);
+  return { ok: "Voyage enregistré." };
+}
+
+export async function setTripPublished(slug: string, published: boolean) {
+  await requireAdmin();
+  await db().from("trips").update({ published }).eq("slug", slug);
+  updateTag(CATALOG_TAG);
+}
+
+/** Prépare l'envoi d'une photo : le navigateur l'envoie ensuite directement à Supabase. */
+export async function prepareUpload(slug: string, fileName: string) {
+  await requireAdmin();
+  const ext = (fileName.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const path = `${slugify(slug) || "voyage"}/${Date.now()}-${crypto.randomUUID().slice(0, 6)}.${ext}`;
+  const storage = db().storage.from("voyages");
+  const { data, error } = await storage.createSignedUploadUrl(path);
+  if (error || !data) return { error: error?.message ?? "Envoi impossible." };
+  return { signedUrl: data.signedUrl, publicUrl: storage.getPublicUrl(path).data.publicUrl };
+}
+
+// Dates d'exemple ajoutées dans trips.ts pour la démo des départs multiples : on ne les importe pas.
+const EXAMPLE_SESSION_IDS = ["ada-treasure-island-2027-03-20", "accra-akosombo-2027-04-23"];
+
+/** Copie dans la base les voyages écrits dans le code du site (une fois, au démarrage). */
+export async function importStaticTrips(): Promise<FormState> {
+  await requireAdmin();
+  const supabase = db();
+  const { error } = await supabase.from("trips").upsert(
+    staticTrips.map((t) => ({
+      slug: t.slug,
+      title: t.title,
+      country: t.country,
+      price_fcfa: t.price,
+      pitch: t.pitch,
+      included: t.included,
+      programme: t.programme,
+      note: t.note ?? null,
+      poster_url: t.poster,
+      cover_url: t.cover,
+      gallery: t.gallery,
+      lat: t.coords.lat,
+      lon: t.coords.lon,
+      published: true,
+    })),
+    { onConflict: "slug", ignoreDuplicates: true },
+  );
+  if (error) return { error: error.message };
+  const sessions = staticTrips.flatMap((t) =>
+    t.sessions.filter((s) => !EXAMPLE_SESSION_IDS.includes(s.id)).map((s) => ({
+      id: s.id,
+      trip_slug: t.slug,
+      start_date: s.startDate,
+      end_date: s.endDate,
+      price_fcfa: s.price ?? null,
+      seats_total: s.seats ?? null,
+      status: s.status ?? "open",
+    })),
+  );
+  if (sessions.length) {
+    const res = await supabase.from("trip_sessions").upsert(sessions, { onConflict: "id", ignoreDuplicates: true });
+    if (res.error) return { error: res.error.message };
+  }
+  updateTag(CATALOG_TAG);
+  return { ok: `${staticTrips.length} voyages et ${sessions.length} dates importés.` };
+}
+
+// ─── Dates ──────────────────────────────────────────────────────────────────
+
+export async function saveSession(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = text(fd, "id");
+  const tripSlug = text(fd, "trip_slug");
+  const start = text(fd, "start_date");
+  const end = text(fd, "end_date");
+  const seats = optInt(text(fd, "seats_total"));
+  const price = optInt(text(fd, "price_fcfa"));
+  const status = text(fd, "status") || "open";
+
+  const errors: Record<string, string> = {};
+  if (!isDate(start)) errors.start_date = "Choisissez la date de départ.";
+  if (!isDate(end)) errors.end_date = "Choisissez la date de retour.";
+  else if (isDate(start) && end < start) errors.end_date = "Le retour doit être après le départ.";
+  if (seats !== null && (!Number.isInteger(seats) || seats < 1)) errors.seats_total = "Nombre de places invalide.";
+  if (price !== null && (!Number.isInteger(price) || price < 1)) errors.price_fcfa = "Prix invalide.";
+  if (!["open", "full", "cancelled"].includes(status)) errors.status = "Statut inconnu.";
+  if (Object.keys(errors).length) return { errors };
+
+  const row = { trip_slug: tripSlug, start_date: start, end_date: end, seats_total: seats, price_fcfa: price, status };
+  const supabase = db();
+  const { error } = id
+    ? await supabase.from("trip_sessions").update(row).eq("id", id)
+    : await supabase.from("trip_sessions").insert(row);
+  if (error) return { error: error.message };
+  updateTag(CATALOG_TAG);
+  return { ok: id ? "Date mise à jour." : "Date ajoutée." };
+}
+
+export async function deleteSession(id: string, tripSlug: string) {
+  await requireAdmin();
+  const supabase = db();
+  const { count } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("session_id", id)
+    .in("status", ["pending_payment", "paid"]);
+  if (count) {
+    // Des voyageurs sont inscrits : on annule la date au lieu de l'effacer.
+    await supabase.from("trip_sessions").update({ status: "cancelled" }).eq("id", id);
+  } else {
+    await supabase.from("trip_sessions").delete().eq("id", id);
+  }
+  updateTag(CATALOG_TAG);
+  redirect(`/admin/voyages/${tripSlug}`);
+}
+
+// ─── Inscrits ───────────────────────────────────────────────────────────────
+
+const STATUSES = ["pending_payment", "paid", "cancelled", "refunded"];
+const METHODS = ["tmoney", "flooz", "card", "cash", "virement", "autre"];
+
+export async function addParticipant(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const sessionId = text(fd, "session_id");
+  const supabase = db();
+  const { data: session } = await supabase.from("trip_sessions").select("*, trips(price_fcfa)").eq("id", sessionId).maybeSingle();
+  if (!session) return { error: "Cette date n'existe plus." };
+
+  const firstName = text(fd, "first_name");
+  const lastName = text(fd, "last_name");
+  const phone = text(fd, "phone", 30);
+  const email = text(fd, "email");
+  const travelers = Number(text(fd, "travelers"));
+  const method = text(fd, "payment_method");
+  const status = text(fd, "status");
+
+  const errors: Record<string, string> = {};
+  if (!firstName) errors.first_name = "Prénom requis.";
+  if (!lastName) errors.last_name = "Nom requis.";
+  if (phone.replace(/\D/g, "").length < 8) errors.phone = "Numéro invalide.";
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) errors.email = "E-mail invalide.";
+  if (!Number.isInteger(travelers) || travelers < 1 || travelers > 50) errors.travelers = "Entre 1 et 50.";
+  if (!METHODS.includes(method)) errors.payment_method = "Choisissez un moyen de paiement.";
+  if (!STATUSES.includes(status)) errors.status = "Statut inconnu.";
+  if (Object.keys(errors).length) return { errors };
+
+  const unit = session.price_fcfa ?? (session.trips as { price_fcfa: number } | null)?.price_fcfa ?? 0;
+  const { error } = await supabase.from("bookings").insert({
+    reference: `WV-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    trip_slug: session.trip_slug,
+    session_id: sessionId,
+    start_date: session.start_date,
+    travelers,
+    amount: unit * travelers,
+    first_name: firstName,
+    last_name: lastName,
+    email,
+    phone,
+    payment_method: method,
+    notes: text(fd, "notes", 1000) || null,
+    status,
+    source: "admin",
+  });
+  if (error) return { error: error.message };
+  updateTag(CATALOG_TAG);
+  return { ok: `${firstName} ${lastName} est inscrit(e).` };
+}
+
+export async function setBookingStatus(id: string, status: string) {
+  await requireAdmin();
+  if (!STATUSES.includes(status)) return;
+  await db().from("bookings").update({ status }).eq("id", id);
+  updateTag(CATALOG_TAG);
+}
+
+// ─── Demandes de devis ──────────────────────────────────────────────────────
+
+export async function setRequestStatus(id: string, status: string) {
+  await requireAdmin();
+  if (!["new", "contacted", "quoted", "won", "lost"].includes(status)) return;
+  await db().from("requests").update({ status }).eq("id", id);
+  refresh();
+}

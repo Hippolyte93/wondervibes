@@ -1,13 +1,14 @@
-import { cacheLife } from "next/cache";
-import { trips, withUpcoming, type Trip } from "./trips";
+import { cacheLife, cacheTag } from "next/cache";
+import { CATALOG_TAG, loadCatalog } from "./catalog";
+import { withUpcoming, type Trip } from "./trips";
 
 /**
  * Source unique des voyages pour le site public et l'API de réservation.
- * Aujourd'hui : les données statiques de trips.ts. Demain : le catalogue Supabase
- * (src/lib/catalog.ts, espace admin), qui renvoie des `Trip` de même forme.
+ * Le catalogue Supabase (géré depuis l'espace admin), ou les voyages de trips.ts
+ * tant que Supabase n'est pas branché. Lu sans cache.
  */
 export async function loadTrips(): Promise<Trip[]> {
-  return trips;
+  return loadCatalog();
 }
 
 /** Date du jour au format AAAA-MM-JJ (Lomé est à l'heure UTC). */
@@ -19,6 +20,7 @@ export function todayIso() {
 export async function getUpcomingTrips() {
   "use cache";
   cacheLife("hours");
+  cacheTag(CATALOG_TAG); // rafraîchi dès qu'on modifie un voyage, une date ou un inscrit dans l'admin
   return withUpcoming(await loadTrips(), todayIso());
 }
 
