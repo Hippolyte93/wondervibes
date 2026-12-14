@@ -8,7 +8,9 @@ export const metadata: Metadata = { title: "Connexion" };
 
 export default async function LoginPage() {
   if (await getAdmin()) redirect("/admin");
-  const configured = Boolean(getSupabaseAdmin()) && Boolean(process.env.ADMIN_EMAILS);
+  // Noms des réglages absents (jamais leurs valeurs), pour savoir quoi corriger dans Vercel.
+  const missing = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "ADMIN_EMAILS"].filter((name) => !process.env[name]?.trim());
+  const configured = missing.length === 0 && Boolean(getSupabaseAdmin());
   return (
     <div className="mx-auto max-w-md px-5 pt-16">
       <div className="rounded-3xl border border-ink/10 bg-white p-8 shadow-[0_12px_40px_-20px_rgba(16,38,63,0.35)]">
@@ -19,8 +21,15 @@ export default async function LoginPage() {
           <LoginForm />
         ) : (
           <p className="mt-6 rounded-xl bg-sand/60 p-4 text-sm text-ink/80">
-            La connexion n’est pas encore active : il manque les réglages Supabase ou la liste des e-mails admin dans Vercel
-            (<code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>, <code>ADMIN_EMAILS</code>).
+            La connexion n’est pas encore active. Ce déploiement ne voit pas{" "}
+            {missing.length === 1 ? "la variable" : "les variables"}{" "}
+            {missing.map((m, i) => (
+              <span key={m}>
+                {i > 0 && ", "}
+                <code>{m}</code>
+              </span>
+            ))}
+            . Vérifiez dans Vercel qu’elles sont actives pour l’environnement de ce déploiement (Production ou Preview), puis redéployez.
           </p>
         )}
       </div>
