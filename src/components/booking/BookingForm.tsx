@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { trips } from "@/lib/trips";
+import { isBookable, nightsLabel, sessionLabel, sessionNights, sessionPrice, type TripWithUpcoming } from "@/lib/trips";
 import { formatFcfa } from "@/lib/site";
 import { paymentMethods, type PaymentMethod } from "@/lib/payments/types";
 
@@ -11,21 +11,36 @@ type Errors = Partial<Record<string, string>>;
 
 const field = "mt-1.5 w-full rounded-xl border-2 border-ink/15 bg-white px-4 py-3 outline-none focus:border-sky";
 
-export function BookingForm() {
+/** Date proposée par défaut : celle demandée dans l'adresse si elle est réservable, sinon la première réservable. */
+function defaultSession(trip: TripWithUpcoming | undefined, wanted?: string | null) {
+  if (!trip) return "";
+  const open = trip.upcoming.filter(isBookable);
+  return (open.find((s) => s.id === wanted) ?? open[0])?.id ?? "";
+}
+
+export function BookingForm({ trips }: { trips: TripWithUpcoming[] }) {
   const router = useRouter();
   const params = useSearchParams();
-  const sorted = [...trips].sort((a, b) => a.startDate.localeCompare(b.startDate));
-  const initial = sorted.find((t) => t.slug === params.get("voyage"))?.slug ?? "";
+  const bookable = trips.filter((t) => t.upcoming.some(isBookable));
+  const initialTrip = bookable.find((t) => t.slug === params.get("voyage"));
 
-  const [tripSlug, setTripSlug] = useState(initial);
+  const [tripSlug, setTripSlug] = useState(initialTrip?.slug ?? "");
+  const [sessionId, setSessionId] = useState(defaultSession(initialTrip, params.get("date")));
   const [travelers, setTravelers] = useState(1);
   const [method, setMethod] = useState<PaymentMethod>("tmoney");
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const trip = trips.find((t) => t.slug === tripSlug);
-  const total = trip ? trip.price * travelers : 0;
+  const trip = bookable.find((t) => t.slug === tripSlug);
+  const session = trip?.upcoming.find((s) => s.id === sessionId);
+  const price = trip && session ? sessionPrice(trip, session) : 0;
+  const total = price * travelers;
+
+  function chooseTrip(slug: string) {
+    setTripSlug(slug);
+    setSessionId(defaultSession(bookable.find((t) => t.slug === slug)));
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,7 +52,7 @@ export function BookingForm() {
       const res = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, tripSlug, travelers, method }),
+        body: JSON.stringify({ ...data, tripSlug, sessionId, travelers, method }),
       });
       const json = await res.json();
       if (res.status === 422) {
@@ -52,7 +67,7 @@ export function BookingForm() {
         window.location.href = json.payment.paymentUrl;
         return;
       }
-      router.push(`/reserver/confirmation?ref=${json.reference}&voyage=${tripSlug}&n=${travelers}&demo=1`);
+      router.push(`/reserver/confirmation?ref=${json.reference}&voyage=${tripSlug}&date=${sessionId}&n=${travelers}&demo=1`);
     } catch {
       setFormError("Connexion impossible. Vérifiez votre réseau et réessayez.");
     } finally {
@@ -76,11 +91,11 @@ export function BookingForm() {
           <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_10rem]">
             <label className="block font-medium">
               Voyage
-              <select value={tripSlug} onChange={(e) => setTripSlug(e.target.value)} className={field} {...describe("tripSlug")}>
+              <select value={tripSlug} onChange={(e) => chooseTrip(e.target.value)} className={field} {...describe("tripSlug")}>
                 <option value="">Choisir un voyage</option>
-                {sorted.map((t) => (
+                {bookable.map((t) => (
                   <option key={t.slug} value={t.slug}>
-                    {t.title}, {t.datesLabel.toLowerCase()} ({formatFcfa(t.price)})
+                    {t.title}, {t.country}
                   </option>
                 ))}
               </select>
@@ -100,6 +115,36 @@ export function BookingForm() {
               {err("travelers")}
             </label>
           </div>
+          {trip && (
+            <div className="mt-6" role="radiogroup" aria-labelledby="date-label" {...describe("sessionId")}>
+              <p id="date-label" className="font-medium">
+                {trip.upcoming.length > 1 ? "Choisissez votre date" : "Date du voyage"}
+              </p>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                {trip.upcoming.map((s) => {
+                  const open = isBookable(s);
+                  const selected = s.id === sessionId;
+                  return (
+                    <label
+                      key={s.id}
+                      className={`rounded-2xl border-2 p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-flame ${
+                        !open ? "cursor-not-allowed border-ink/5 bg-ink/[0.03] text-ink/45" : selected ? "cursor-pointer border-sky bg-sky/5" : "cursor-pointer border-ink/15 bg-white"
+                      }`}
+                    >
+                      <input type="radio" name="sessionId" value={s.id} checked={selected} disabled={!open} onChange={() => setSessionId(s.id)} className="sr-only" />
+                      <span className="block font-display text-lg font-bold">{sessionLabel(s)}</span>
+                      <span className="text-sm text-ink/65">
+                        {nightsLabel(sessionNights(s))}, {formatFcfa(sessionPrice(trip, s))} / pers.
+                        {!open && ", complet"}
+                        {open && s.seatsLeft !== undefined && s.seatsLeft <= 5 && `, plus que ${s.seatsLeft} ${s.seatsLeft > 1 ? "places" : "place"}`}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              {err("sessionId")}
+            </div>
+          )}
         </fieldset>
 
         <fieldset>
@@ -160,11 +205,11 @@ export function BookingForm() {
                 <Image src={trip.cover} alt="" fill sizes="20rem" className="object-cover" />
               </div>
               <p className="mt-4 font-display text-xl font-bold">{trip.title}</p>
-              <p className="text-ink/70">{trip.datesLabel}</p>
+              <p className="text-ink/70">{session ? sessionLabel(session) : "Choisissez une date"}</p>
               <dl className="mt-4 space-y-1 border-t border-ink/10 pt-4">
                 <div className="flex justify-between">
                   <dt>Prix par personne</dt>
-                  <dd>{formatFcfa(trip.price)}</dd>
+                  <dd>{session ? formatFcfa(price) : "–"}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt>Voyageurs</dt>
@@ -177,7 +222,7 @@ export function BookingForm() {
               </dl>
             </>
           ) : (
-            <p className="text-ink/70">Choisissez un voyage pour voir le total.</p>
+            <p className="text-ink/70">Choisissez un voyage et une date pour voir le total.</p>
           )}
           {formError && (
             <p role="alert" className="mt-4 rounded-xl bg-[#fde8e6] p-3 text-sm font-medium text-[#b42318]">

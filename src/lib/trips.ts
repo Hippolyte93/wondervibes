@@ -5,11 +5,10 @@ export type Trip = {
   slug: string;
   title: string;
   country: string;
-  startDate: string; // ISO (AAAA-MM-JJ)
-  endDate: string;
-  datesLabel: string;
-  nights: number;
-  price: number; // FCFA par personne
+  /** Prix de base en FCFA par personne (une date peut avoir son propre prix). */
+  price: number;
+  /** Les dates de départ du voyage : un même voyage peut être proposé plusieurs fois dans l'année. */
+  sessions: TripSession[];
   pitch: string;
   included: string[];
   programme: string[];
@@ -20,6 +19,24 @@ export type Trip = {
   coords: { lat: number; lon: number };
   /** Photos d'ambiance de la destination (Unsplash, licence libre). */
   ambiance: Photo[];
+};
+
+export type SessionStatus = "open" | "full" | "cancelled";
+
+/** Une date de départ d'un voyage. */
+export type TripSession = {
+  /** Identifiant stable, repris dans bookings.session_id. Ici : « <slug>-<AAAA-MM-JJ> ». */
+  id: string;
+  startDate: string; // AAAA-MM-JJ
+  endDate: string; // AAAA-MM-JJ
+  /** Prix en FCFA par personne pour cette date ; absent = prix de base du voyage. */
+  price?: number;
+  /** Nombre total de places ; absent = sans limite. */
+  seats?: number;
+  /** Places restantes, calculées à partir des réservations (fourni par le catalogue Supabase). */
+  seatsLeft?: number;
+  /** Absent = "open". */
+  status?: SessionStatus;
 };
 
 export type Photo = { src: string; alt: string; width: number; height: number; credit: string; creditUrl: string };
@@ -37,10 +54,9 @@ export const trips: Trip[] = [
     slug: "safari-valley",
     title: "Safari Valley",
     country: "Ghana",
-    startDate: "2027-01-08",
-    endDate: "2027-01-10",
-    datesLabel: "Du 8 au 10 janvier",
-    nights: 2,
+    sessions: [
+      { id: "safari-valley-2027-01-08", startDate: "2027-01-08", endDate: "2027-01-10" },
+    ],
     price: 250_000,
     pitch:
       "Un week-end de pure détente dans l'un des complexes les plus luxueux du Ghana. Une aventure entre safari, cascades, activités récréatives, visites guidées et repos.",
@@ -69,10 +85,11 @@ export const trips: Trip[] = [
     slug: "ada-treasure-island",
     title: "Ada × Treasure Island",
     country: "Ghana",
-    startDate: "2027-01-16",
-    endDate: "2027-01-17",
-    datesLabel: "Du 16 au 17 janvier",
-    nights: 1,
+    sessions: [
+      { id: "ada-treasure-island-2027-01-16", startDate: "2027-01-16", endDate: "2027-01-17" },
+      // EXEMPLE à confirmer : deuxième date ajoutée pour montrer les départs multiples.
+      { id: "ada-treasure-island-2027-03-20", startDate: "2027-03-20", endDate: "2027-03-21" },
+    ],
     price: 95_000,
     pitch:
       "Deux jours pour s'évader, respirer et profiter autrement : les paysages paisibles d'Ada, la détente au bord de l'eau et un day trip à Treasure Island.",
@@ -102,10 +119,11 @@ export const trips: Trip[] = [
     slug: "accra-akosombo",
     title: "Accra × Akosombo",
     country: "Ghana",
-    startDate: "2027-01-29",
-    endDate: "2027-01-31",
-    datesLabel: "Du 29 au 31 janvier",
-    nights: 2,
+    sessions: [
+      { id: "accra-akosombo-2027-01-29", startDate: "2027-01-29", endDate: "2027-01-31" },
+      // EXEMPLE à confirmer : deuxième date ajoutée pour montrer les départs multiples.
+      { id: "accra-akosombo-2027-04-23", startDate: "2027-04-23", endDate: "2027-04-25" },
+    ],
     price: 150_000,
     pitch:
       "Accra pour son énergie, Akosombo pour sa sérénité. Deux escales, de belles découvertes et une nouvelle façon de profiter du Ghana.",
@@ -134,10 +152,9 @@ export const trips: Trip[] = [
     slug: "cape-town",
     title: "Cape Town",
     country: "Afrique du Sud",
-    startDate: "2027-04-06",
-    endDate: "2027-04-14",
-    datesLabel: "Du 6 au 14 avril",
-    nights: 8,
+    sessions: [
+      { id: "cape-town-2027-04-06", startDate: "2027-04-06", endDate: "2027-04-14" },
+    ],
     price: 1_500_000,
     pitch:
       "Là où les horizons inspirent. Entre océan, montagnes majestueuses et adresses pleines de charme, une ville qui ne ressemble à aucune autre.",
@@ -169,10 +186,9 @@ export const trips: Trip[] = [
     slug: "axim",
     title: "Axim",
     country: "Ghana",
-    startDate: "2027-07-22",
-    endDate: "2027-07-25",
-    datesLabel: "Du 22 au 25 juillet",
-    nights: 3,
+    sessions: [
+      { id: "axim-2027-07-22", startDate: "2027-07-22", endDate: "2027-07-25" },
+    ],
     price: 350_000,
     pitch:
       "La perle de la côte ghanéenne, où plages de sable fin et eaux turquoise vous invitent à la détente.",
@@ -201,10 +217,9 @@ export const trips: Trip[] = [
     slug: "abidjan-assinie",
     title: "Abidjan × Assinie",
     country: "Côte d'Ivoire",
-    startDate: "2027-08-18",
-    endDate: "2027-08-23",
-    datesLabel: "Du 18 au 23 août",
-    nights: 5,
+    sessions: [
+      { id: "abidjan-assinie-2027-08-18", startDate: "2027-08-18", endDate: "2027-08-23" },
+    ],
     price: 700_000,
     pitch:
       "Un voyage, deux ambiances. L'énergie d'Abidjan et les plages paradisiaques d'Assinie, avec des expériences premium.",
@@ -247,6 +262,79 @@ export const journeyOrder = [
   "cape-town",
 ];
 
+const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
+const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { ...opts, timeZone: "UTC" });
+
 export function shortDate(iso: string) {
-  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(iso + "T12:00:00"));
+  return fmt({ day: "numeric", month: "short" }).format(at(iso));
+}
+
+/** « Du 8 au 10 janvier 2027 », « Du 29 janvier au 2 février 2027 », « Du 30 décembre 2026 au 2 janvier 2027 ». */
+export function sessionLabel(s: Pick<TripSession, "startDate" | "endDate">) {
+  const a = at(s.startDate);
+  const b = at(s.endDate);
+  const end = fmt({ day: "numeric", month: "long", year: "numeric" }).format(b);
+  if (a.getUTCFullYear() !== b.getUTCFullYear()) return `Du ${fmt({ day: "numeric", month: "long", year: "numeric" }).format(a)} au ${end}`;
+  if (a.getUTCMonth() !== b.getUTCMonth()) return `Du ${fmt({ day: "numeric", month: "long" }).format(a)} au ${end}`;
+  if (s.startDate === s.endDate) return `Le ${end}`;
+  return `Du ${a.getUTCDate()} au ${end}`;
+}
+
+/** Version courte pour les listes : « 8 – 10 janv. ». */
+export function sessionShortLabel(s: Pick<TripSession, "startDate" | "endDate">) {
+  const a = at(s.startDate);
+  const b = at(s.endDate);
+  const end = fmt({ day: "numeric", month: "short" }).format(b);
+  return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()} – ${end}` : `${shortDate(s.startDate)} – ${end}`;
+}
+
+export function sessionNights(s: Pick<TripSession, "startDate" | "endDate">) {
+  return Math.round((at(s.endDate).getTime() - at(s.startDate).getTime()) / 86_400_000);
+}
+
+export function sessionPrice(trip: Pick<Trip, "price">, s: Pick<TripSession, "price">) {
+  return s.price ?? trip.price;
+}
+
+/** Une date est réservable si elle n'est ni complète ni annulée et qu'il reste des places. */
+export function isBookable(s: TripSession) {
+  return (s.status ?? "open") === "open" && (s.seatsLeft === undefined || s.seatsLeft > 0);
+}
+
+/** Voyage avec ses dates à venir (non annulées), triées. `upcoming[0]` est le prochain départ. */
+export type TripWithUpcoming = Trip & { upcoming: TripSession[] };
+
+export function withUpcoming(list: Trip[], todayIso: string): TripWithUpcoming[] {
+  return list
+    .map((t) => ({
+      ...t,
+      upcoming: t.sessions
+        .filter((s) => s.startDate >= todayIso && s.status !== "cancelled")
+        .sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    }))
+    .sort((a, b) => (a.upcoming[0]?.startDate ?? "9999").localeCompare(b.upcoming[0]?.startDate ?? "9999"));
+}
+
+/** Prochain départ réservable, sinon prochain départ tout court. */
+export function nextSession(t: TripWithUpcoming) {
+  return t.upcoming.find(isBookable) ?? t.upcoming[0];
+}
+
+/** Résumé du prochain départ, pour les cartes et le globe. `null` si aucune date n'est programmée. */
+export type DepartureSummary = { label: string; shortLabel: string; price: number; nights: number; others: number };
+
+export function departureSummary(t: TripWithUpcoming): DepartureSummary | null {
+  const s = nextSession(t);
+  if (!s) return null;
+  return {
+    label: sessionLabel(s),
+    shortLabel: sessionShortLabel(s),
+    price: sessionPrice(t, s),
+    nights: sessionNights(s),
+    others: t.upcoming.length - 1,
+  };
+}
+
+export function nightsLabel(n: number) {
+  return `${n} ${n > 1 ? "nuits" : "nuit"}`;
 }

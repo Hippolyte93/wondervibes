@@ -8,6 +8,7 @@ Site de l'agence de voyages WonderVibes Getaway (Lomé, Togo).
 - GSAP ScrollTrigger pour l'accueil animé au défilement
 - Three.js via react-three-fiber pour le globe 3D (version légère sans 3D sur mobile, en mouvement réduit ou sans WebGL)
 - Supabase (prévu) pour les voyages et les réservations : voir `supabase/schema.sql`
+- Un voyage peut avoir plusieurs dates de départ (sessions) : voir `docs/modele-donnees.md`
 - Paiement : mode démo par défaut, intégration FedaPay (T-Money, Flooz, carte) prête pour le sandbox
 - Hébergement : Vercel
 

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { getTrip } from "@/lib/trips";
+import { sessionLabel, sessionPrice, type TripWithUpcoming } from "@/lib/trips";
 import { formatFcfa, whatsappLink } from "@/lib/site";
 
-export function Confirmation() {
+export function Confirmation({ trips }: { trips: TripWithUpcoming[] }) {
   const params = useSearchParams();
   const ref = params.get("ref") ?? "";
-  const trip = getTrip(params.get("voyage") ?? "");
+  const trip = trips.find((t) => t.slug === params.get("voyage"));
+  const session = trip?.sessions.find((s) => s.id === params.get("date"));
   const n = Number(params.get("n")) || 1;
   const demo = params.get("demo") === "1";
 
@@ -20,9 +21,9 @@ export function Confirmation() {
           Votre référence : <strong className="font-display">{ref}</strong>
         </p>
       )}
-      {trip && (
+      {trip && session && (
         <p className="mt-2 text-ink/80">
-          {trip.title}, {trip.datesLabel.toLowerCase()}, {n} {n > 1 ? "voyageurs" : "voyageur"} : {formatFcfa(trip.price * n)}
+          {trip.title}, {sessionLabel(session).toLowerCase()}, {n} {n > 1 ? "voyageurs" : "voyageur"} : {formatFcfa(sessionPrice(trip, session) * n)}
         </p>
       )}
       {demo ? (
@@ -35,7 +36,7 @@ export function Confirmation() {
       )}
       <div className="mt-8 flex flex-wrap gap-3">
         <a
-          href={whatsappLink(`Bonjour, voici ma référence de réservation : ${ref}${trip ? ` (${trip.title})` : ""}.`)}
+          href={whatsappLink(`Bonjour, voici ma référence de réservation : ${ref}${trip ? ` (${trip.title}${session ? `, ${sessionLabel(session).toLowerCase()}` : ""})` : ""}.`)}
           target="_blank"
           rel="noopener noreferrer"
           className="rounded-full bg-[#1fa855] px-6 py-3 font-semibold text-white hover:bg-[#178a45]"

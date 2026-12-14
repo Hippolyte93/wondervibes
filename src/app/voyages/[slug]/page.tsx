@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import { Gallery } from "@/components/Gallery";
 import { TripTag } from "@/components/TripCard";
 import { WhatsAppIcon } from "@/components/WhatsAppButton";
-import { getTrip, trips } from "@/lib/trips";
+import { isBookable, nightsLabel, sessionLabel, sessionNights, sessionPrice, trips } from "@/lib/trips";
+import { getUpcomingTrip } from "@/lib/upcoming";
 import { formatFcfa, whatsappLink } from "@/lib/site";
 
 export function generateStaticParams() {
@@ -14,15 +15,16 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/voyages/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const trip = getTrip(slug);
+  const trip = trips.find((t) => t.slug === slug);
   if (!trip) return {};
-  return { title: `${trip.title}, ${trip.datesLabel.toLowerCase()}`, description: trip.pitch, openGraph: { images: [trip.poster] } };
+  return { title: `${trip.title}, ${trip.country}`, description: trip.pitch, openGraph: { images: [trip.poster] } };
 }
 
 export default async function TripPage({ params }: PageProps<"/voyages/[slug]">) {
   const { slug } = await params;
-  const trip = getTrip(slug);
+  const trip = await getUpcomingTrip(slug);
   if (!trip) notFound();
+  const dates = trip.upcoming;
 
   return (
     <article>
@@ -104,19 +106,45 @@ export default async function TripPage({ params }: PageProps<"/voyages/[slug]">)
 
         <aside className="lg:pt-24">
           <div className="sticky top-24 rounded-3xl bg-white p-6 shadow-xl shadow-ink/10">
-            <p className="font-display text-xl font-bold">{trip.datesLabel}</p>
-            <p className="text-ink/70">
-              {trip.country}, {trip.nights} {trip.nights > 1 ? "nuits" : "nuit"}, départ de Lomé
-            </p>
-            <p className="price-badge mt-5 px-5 py-3 text-center">
-              <span className="block text-sm font-semibold">Tarif par personne</span>
-              <span className="font-display text-3xl font-extrabold">{formatFcfa(trip.price)}</span>
-            </p>
-            <Link href={`/reserver?voyage=${trip.slug}`} className="mt-6 block rounded-full bg-sky px-6 py-3.5 text-center font-semibold text-white hover:bg-sky-deep">
-              Réserver ma place
-            </Link>
+            <h2 className="font-display text-2xl font-extrabold">
+              {dates.length > 1 ? "Prochains départs" : dates.length ? "Prochain départ" : "Nouvelles dates bientôt"}
+            </h2>
+            <p className="text-ink/70">{trip.country}, départ de Lomé</p>
+            {dates.length > 0 ? (
+              <ul className="mt-4 space-y-3">
+                {dates.map((s) => {
+                  const open = isBookable(s);
+                  return (
+                    <li key={s.id} className={`rounded-2xl border-2 p-4 ${open ? "border-ink/10" : "border-ink/5 bg-ink/[0.03]"}`}>
+                      <p className="font-semibold">{sessionLabel(s)}</p>
+                      <p className="text-sm text-ink/65">
+                        {nightsLabel(sessionNights(s))}
+                        {open && s.seatsLeft !== undefined && s.seatsLeft <= 5 && `, plus que ${s.seatsLeft} ${s.seatsLeft > 1 ? "places" : "place"}`}
+                      </p>
+                      <div className="mt-3 flex items-center justify-between gap-3">
+                        <span className="price-badge px-3 py-1 font-display text-lg font-extrabold">{formatFcfa(sessionPrice(trip, s))}</span>
+                        {open ? (
+                          <Link
+                            href={`/reserver?voyage=${trip.slug}&date=${s.id}`}
+                            className="rounded-full bg-sky px-5 py-2 font-semibold text-white hover:bg-sky-deep"
+                            aria-label={`Réserver, ${sessionLabel(s)}`}
+                          >
+                            Réserver
+                          </Link>
+                        ) : (
+                          <span className="font-semibold text-ink/50">Complet</span>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mt-4 text-ink/80">Écrivez-nous pour être prévenu dès que les prochaines dates seront fixées.</p>
+            )}
+            <p className="mt-3 text-sm text-ink/60">Tarif par personne.</p>
             <a
-              href={whatsappLink(`Bonjour, j'ai une question sur le voyage ${trip.title} (${trip.datesLabel.toLowerCase()}).`)}
+              href={whatsappLink(`Bonjour, j'ai une question sur le voyage ${trip.title}.`)}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-3 flex items-center justify-center gap-2 rounded-full border-2 border-ink/15 px-6 py-3 font-semibold hover:border-[#1fa855]"

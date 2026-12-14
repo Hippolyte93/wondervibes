@@ -1,13 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { Trip } from "@/lib/trips";
+import { departureSummary, nightsLabel, sessionPrice, type TripWithUpcoming } from "@/lib/trips";
 import { formatFcfa } from "@/lib/site";
 
 export function TripTag() {
   return <span className="font-script text-2xl text-ink">Trip</span>;
 }
 
-export function TripCard({ trip }: { trip: Trip }) {
+export function TripCard({ trip }: { trip: TripWithUpcoming }) {
+  const next = departureSummary(trip);
+  const prices = new Set(trip.upcoming.map((s) => sessionPrice(trip, s)));
   return (
     <article className="group relative flex flex-col">
       <div className="torn-photo relative aspect-[33/16] overflow-hidden bg-sand">
@@ -26,12 +28,27 @@ export function TripCard({ trip }: { trip: Trip }) {
             {trip.title}
           </Link>
         </h3>
-        <p className="mt-1 font-semibold">{trip.datesLabel}</p>
-        <p className="text-ink/70">
-          {trip.country}, {trip.nights} {trip.nights > 1 ? "nuits" : "nuit"}
-        </p>
+        {next ? (
+          <>
+            <p className="mt-1 font-semibold">{next.label}</p>
+            <p className="text-ink/70">
+              {trip.country}, {nightsLabel(next.nights)}
+            </p>
+            {next.others > 0 && (
+              <p className="mt-2 self-start rounded-full bg-sky/10 px-3 py-1 text-sm font-semibold text-sky">
+                + {next.others} {next.others > 1 ? "autres dates" : "autre date"}
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="mt-1 font-semibold">Nouvelles dates bientôt</p>
+            <p className="text-ink/70">{trip.country}</p>
+          </>
+        )}
         <p className="price-badge mt-4 self-start px-4 py-1.5 font-display text-lg font-extrabold">
-          {formatFcfa(trip.price)}
+          {prices.size > 1 && "dès "}
+          {formatFcfa(prices.size ? Math.min(...prices) : trip.price)}
           <span className="ml-1 text-sm font-semibold">/ pers.</span>
         </p>
       </div>

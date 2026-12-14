@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getTrip } from "@/lib/trips";
+import { isBookable, sessionLabel, sessionPrice, withUpcoming } from "@/lib/trips";
+import { loadTrips, todayIso } from "@/lib/upcoming";
 import { getPaymentProvider } from "@/lib/payments";
 import type { PaymentMethod } from "@/lib/payments/types";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -19,7 +20,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
   }
 
-  const trip = getTrip(str(body.tripSlug));
+  // Lu à chaque requête (pas de cache) pour vérifier les places au plus juste.
+  const trip = withUpcoming(await loadTrips(), todayIso()).find((t) => t.slug === str(body.tripSlug));
+  const session = trip?.upcoming.find((s) => s.id === str(body.sessionId));
   const travelers = Number(body.travelers);
   const firstName = str(body.firstName);
   const lastName = str(body.lastName);
@@ -30,6 +33,8 @@ export async function POST(request: Request) {
 
   const errors: Record<string, string> = {};
   if (!trip) errors.tripSlug = "Choisissez un voyage.";
+  else if (!session) errors.sessionId = "Choisissez une date de départ.";
+  else if (!isBookable(session)) errors.sessionId = "Cette date est complète. Choisissez-en une autre.";
   if (!Number.isInteger(travelers) || travelers < 1 || travelers > MAX_TRAVELERS)
     errors.travelers = `Indiquez entre 1 et ${MAX_TRAVELERS} voyageurs.`;
   if (!firstName) errors.firstName = "Indiquez votre prénom.";
@@ -37,10 +42,12 @@ export async function POST(request: Request) {
   if (!/^\S+@\S+\.\S+$/.test(email)) errors.email = "Indiquez une adresse e-mail valide.";
   if (phone.replace(/\D/g, "").length < 8) errors.phone = "Indiquez un numéro de téléphone valide.";
   if (!METHODS.includes(method)) errors.method = "Choisissez un moyen de paiement.";
-  if (!trip || Object.keys(errors).length) return NextResponse.json({ errors }, { status: 422 });
+  if (session?.seatsLeft !== undefined && Number.isInteger(travelers) && travelers > session.seatsLeft && !errors.sessionId)
+    errors.travelers = `Il reste ${session.seatsLeft} ${session.seatsLeft > 1 ? "places" : "place"} à cette date.`;
+  if (!trip || !session || Object.keys(errors).length) return NextResponse.json({ errors }, { status: 422 });
 
   // Le montant est toujours recalculé côté serveur.
-  const amount = trip.price * travelers;
+  const amount = sessionPrice(trip, session) * travelers;
   const reference = `WV-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin;
 
@@ -49,6 +56,8 @@ export async function POST(request: Request) {
     const { error } = await supabase.from("bookings").insert({
       reference,
       trip_slug: trip.slug,
+      session_id: session.id,
+      start_date: session.startDate,
       travelers,
       amount,
       first_name: firstName,
@@ -69,7 +78,7 @@ export async function POST(request: Request) {
     const payment = await getPaymentProvider().createPayment({
       reference,
       amount,
-      description: `${trip.title} (${trip.datesLabel}) x${travelers}`,
+      description: `${trip.title} (${sessionLabel(session)}) x${travelers}`,
       method,
       customer: { firstName, lastName, email, phone },
       returnUrl: `${origin}/reserver/confirmation?ref=${reference}`,

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { JourneyHero } from "@/components/home/JourneyHero";
 import { TripCard } from "@/components/TripCard";
 import { WhatsAppIcon } from "@/components/WhatsAppButton";
-import { trips } from "@/lib/trips";
+import { departureSummary } from "@/lib/trips";
+import { getUpcomingTrips } from "@/lib/upcoming";
 import { whatsappLink } from "@/lib/site";
 
 const steps = [
@@ -29,11 +30,12 @@ const offers = [
   },
 ];
 
-export default function Home() {
-  const upcoming = [...trips].sort((a, b) => a.startDate.localeCompare(b.startDate));
+export default async function Home() {
+  const upcoming = await getUpcomingTrips();
+  const departures = Object.fromEntries(upcoming.map((t) => [t.slug, departureSummary(t)]));
   return (
     <>
-      <JourneyHero />
+      <JourneyHero departures={departures} />
 
       <section className="mx-auto max-w-6xl px-5 pt-24" aria-labelledby="departs">
         <div className="flex flex-wrap items-end justify-between gap-4">

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { departure, getTrip, journeyOrder, type Trip } from "@/lib/trips";
+import { departure, getTrip, journeyOrder, nightsLabel, type DepartureSummary, type Trip } from "@/lib/trips";
 import { formatFcfa } from "@/lib/site";
 import { TripTag } from "@/components/TripCard";
 import { journeyState } from "./journey";
@@ -19,6 +19,19 @@ const Globe = dynamic(() => import("./Globe"), { ssr: false });
 
 const journeyTrips = journeyOrder.map((slug) => getTrip(slug)!) as Trip[];
 const stops = [departure.coords, ...journeyTrips.map((t) => t.coords)];
+
+/** Prochain départ de chaque voyage (par slug), calculé côté serveur. */
+type Departures = Record<string, DepartureSummary | null>;
+
+function DateLine({ d }: { d: DepartureSummary | null | undefined }) {
+  if (!d) return <>Nouvelles dates bientôt</>;
+  return (
+    <>
+      {d.label}
+      {d.others > 0 && ` (+ ${d.others} ${d.others > 1 ? "autres dates" : "autre date"})`}
+    </>
+  );
+}
 
 let cached3D: boolean | null = null;
 function canUse3D() {
@@ -61,17 +74,17 @@ function Intro({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function StopPanel({ trip }: { trip: Trip }) {
+function StopPanel({ trip, d }: { trip: Trip; d: DepartureSummary | null | undefined }) {
   return (
     <div>
       <TripTag />
       <h2 className="-mt-1 text-4xl font-extrabold uppercase md:text-5xl">{trip.title}</h2>
       <p className="mt-2 text-lg font-semibold">
-        {trip.datesLabel}, {trip.country}
+        <DateLine d={d} />, {trip.country}{d && `, ${nightsLabel(d.nights)}`}
       </p>
       <p className="mt-3 hidden max-w-md text-ink/80 sm:block">{trip.pitch}</p>
       <div className="mt-4 flex flex-wrap items-center gap-4">
-        <p className="price-badge px-4 py-2 font-display text-xl font-extrabold">{formatFcfa(trip.price)}</p>
+        <p className="price-badge px-4 py-2 font-display text-xl font-extrabold">{formatFcfa(d?.price ?? trip.price)}</p>
         <Link href={`/voyages/${trip.slug}`} className="font-semibold text-sky underline underline-offset-4 hover:text-sky-deep">
           Découvrir le voyage
         </Link>
@@ -80,7 +93,7 @@ function StopPanel({ trip }: { trip: Trip }) {
   );
 }
 
-function Journey3D() {
+function Journey3D({ departures }: { departures: Departures }) {
   const sectionRef = useRef<HTMLElement>(null);
   const progressRef = useRef(0);
   const activeRef = useRef(0);
@@ -158,7 +171,7 @@ function Journey3D() {
                 }`}
               >
                 <div className={trip ? "torn-photo w-full bg-cream/95 p-5 shadow-xl shadow-ink/10 md:p-8" : "w-full rounded-3xl bg-cream/85 p-6 shadow-xl shadow-ink/10 backdrop-blur md:p-9"}>
-                  {trip ? <StopPanel trip={trip} /> : <Intro />}
+                  {trip ? <StopPanel trip={trip} d={departures[trip.slug]} /> : <Intro />}
                 </div>
               </div>
             ))}
@@ -191,7 +204,7 @@ function Journey3D() {
 }
 
 /** Version légère pour mobile, mouvement réduit ou navigateurs sans WebGL. */
-function JourneyLite() {
+function JourneyLite({ departures }: { departures: Departures }) {
   const listRef = useRef<HTMLOListElement>(null);
   const planeRef = useRef<HTMLDivElement>(null);
 
@@ -223,9 +236,9 @@ function JourneyLite() {
               <div className="torn-photo relative aspect-[33/16] overflow-hidden">
                 <Image src={trip.cover} alt="" fill sizes="100vw" className="object-cover" />
               </div>
-              <p className="mt-3 font-semibold">{trip.datesLabel}</p>
+              <p className="mt-3 font-semibold"><DateLine d={departures[trip.slug]} /></p>
               <h2 className="text-3xl font-extrabold uppercase">{trip.title}</h2>
-              <p className="price-badge mt-3 inline-block px-3 py-1 font-display font-extrabold">{formatFcfa(trip.price)}</p>
+              <p className="price-badge mt-3 inline-block px-3 py-1 font-display font-extrabold">{formatFcfa(departures[trip.slug]?.price ?? trip.price)}</p>
             </Link>
           </li>
         ))}
@@ -234,7 +247,7 @@ function JourneyLite() {
   );
 }
 
-export function JourneyHero() {
+export function JourneyHero({ departures }: { departures: Departures }) {
   const mode = useSyncExternalStore(
     () => () => {},
     () => (canUse3D() ? "3d" : "lite"),
@@ -243,5 +256,5 @@ export function JourneyHero() {
   useEffect(() => {
     ScrollTrigger.refresh();
   }, [mode]);
-  return mode === "3d" ? <Journey3D /> : <JourneyLite />;
+  return mode === "3d" ? <Journey3D departures={departures} /> : <JourneyLite departures={departures} />;
 }
