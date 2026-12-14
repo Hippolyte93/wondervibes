@@ -85,7 +85,7 @@ export function requestSummary(kind: RequestKind, d: Record<string, string>, ref
           `Participants : environ ${d.people}`,
           d.period && `Période : ${d.period}`,
           d.duration && `Durée : ${labelOf(durations, d.duration)}`,
-          d.destinations && `Destination ou idée : ${d.destinations}`,
+          d.destinations && `Destination souhaitée : ${d.destinations}`,
           d.message && `Précisions : ${d.message}`,
         ];
   return lines.filter(Boolean).join("\n");

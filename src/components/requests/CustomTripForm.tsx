@@ -67,7 +67,7 @@ const buildSteps = (destinations: Destination[]): WizardStep[] => [
           <input
             name="otherDestination"
             className="min-w-56 flex-1 border-0 border-b-2 border-ink/20 bg-transparent px-1 py-2.5 font-normal outline-none focus:border-sky"
-            placeholder="Zanzibar, Dakar, Kribi…"
+            placeholder="Dakar, Kribi, Marrakech…"
           />
         </label>
       </div>

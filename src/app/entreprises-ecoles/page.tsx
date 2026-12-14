@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { ProRequestForm } from "@/components/requests/ProRequestForm";
 import { OpenRequestButton, RequestDialog } from "@/components/requests/RequestDialog";
+import { getUpcomingTrips } from "@/lib/upcoming";
 
 export const metadata: Metadata = {
   title: "Entreprises et écoles",
@@ -44,7 +45,9 @@ const handled = [
   { title: "Un devis clair", text: "Un prix par participant, avec le détail de ce qui est compris, ajusté à votre budget." },
 ];
 
-export default function EntreprisesEcolesPage() {
+export default async function EntreprisesEcolesPage() {
+  // Les destinations proposées viennent du catalogue (Supabase quand il est branché).
+  const destinations = (await getUpcomingTrips()).map((t) => ({ title: t.title, country: t.country }));
   return (
     <div className="mx-auto max-w-6xl px-5 pt-14">
       <div className="max-w-3xl">
@@ -108,7 +111,7 @@ export default function EntreprisesEcolesPage() {
         intro="Quatre étapes pour présenter votre projet, et nous construisons le package adapté."
         photo={{ src: "/destinations/ada-treasure-island-2.jpg", alt: "Balade en bateau sur la rivière, à Ada" }}
       >
-        <ProRequestForm />
+        <ProRequestForm destinations={destinations} />
       </RequestDialog>
     </div>
   );

@@ -4,6 +4,16 @@ import { useState } from "react";
 import { PRO_GROUP_MAX, durations, orgTypes, proActivities } from "@/lib/requests";
 import { ChoiceTile, FieldError, Stepper, Wizard, fieldClass, invalid, isEmail, isPhone, readForm, type WizardStep } from "./FormKit";
 
+/** Valeur de la liste déroulante qui ouvre le champ libre. */
+const OTHER = "autre";
+
+/** La destination choisie dans la liste, ou celle écrite librement. */
+function collect(form: HTMLFormElement) {
+  const d = readForm(form);
+  const destinations = d.destinationChoice === OTHER ? d.otherDestination : d.destinationChoice;
+  return { ...d, destinations: destinations ?? "" };
+}
+
 const orgHints: Record<string, string> = {
   entreprise: "Team building, séminaire, récompense, fin d'année.",
   ecole: "Sortie pédagogique, voyage de fin d'année, excursion.",
@@ -19,8 +29,9 @@ const activityHints: Record<string, string> = {
   autre: "Décrivez-nous votre idée à l'étape suivante.",
 };
 
-export function ProRequestForm() {
+export function ProRequestForm({ destinations }: { destinations: { title: string; country: string }[] }) {
   const [orgType, setOrgType] = useState("entreprise");
+  const [choice, setChoice] = useState("");
   const isSchool = orgType === "ecole";
 
   const steps: WizardStep[] = [
@@ -92,7 +103,7 @@ export function ProRequestForm() {
     {
       label: "Quand",
       title: "Quand, et où ?",
-      fields: ["period", "duration", "destinations", "message"],
+      fields: ["period", "duration", "destinationChoice", "otherDestination", "message"],
       content: (errors) => (
         <div className="grid gap-5 sm:grid-cols-2">
           <label className="block font-medium">
@@ -110,9 +121,25 @@ export function ProRequestForm() {
             <FieldError id="duration" message={errors.duration} />
           </label>
           <label className="block font-medium sm:col-span-2">
-            Destination ou idée <span className="font-normal text-ink/60">(facultatif)</span>
-            <input name="destinations" className={fieldClass} placeholder="Ex. : Akosombo, une plage proche de Lomé…" />
+            Destination <span className="font-normal text-ink/60">(facultatif)</span>
+            <select name="destinationChoice" value={choice} onChange={(e) => setChoice(e.target.value)} className={fieldClass}>
+              <option value="">Pas encore d&apos;idée, conseillez-nous</option>
+              <optgroup label="Nos destinations">
+                {destinations.map((t) => (
+                  <option key={t.title} value={`${t.title} (${t.country})`}>
+                    {t.title}, {t.country}
+                  </option>
+                ))}
+              </optgroup>
+              <option value={OTHER}>Une autre destination…</option>
+            </select>
           </label>
+          {choice === OTHER && (
+            <label className="block font-medium sm:col-span-2">
+              Quelle destination ?
+              <input name="otherDestination" className={fieldClass} placeholder="Ex. : Kribi, Dakar, une plage proche de Lomé…" autoFocus />
+            </label>
+          )}
           <label className="block font-medium sm:col-span-2">
             Précisions
             <textarea
@@ -161,5 +188,5 @@ export function ProRequestForm() {
     },
   ];
 
-  return <Wizard kind="entreprise-ecole" collect={readForm} steps={steps} submitLabel="Demander un devis" />;
+  return <Wizard kind="entreprise-ecole" collect={collect} steps={steps} submitLabel="Demander un devis" />;
 }
