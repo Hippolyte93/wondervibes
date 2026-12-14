@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { CustomTripForm } from "@/components/requests/CustomTripForm";
 import { OpenRequestButton, RequestDialog } from "@/components/requests/RequestDialog";
+import { getUpcomingTrips } from "@/lib/upcoming";
 
 export const metadata: Metadata = {
   title: "Voyage sur mesure",
@@ -52,7 +53,8 @@ const steps = [
   { title: "Vous partez, on s'occupe du reste", text: "Une fois le programme validé, nous réservons tout. Vous n'avez plus qu'à faire vos valises." },
 ];
 
-export default function SurMesurePage() {
+export default async function SurMesurePage() {
+  const destinations = (await getUpcomingTrips()).map((t) => ({ title: t.title, country: t.country, photo: t.ambiance[0]?.src ?? t.cover }));
   return (
     <div className="mx-auto max-w-6xl px-5 pt-14">
       <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
@@ -139,10 +141,11 @@ export default function SurMesurePage() {
 
       <RequestDialog
         id="demande"
-        title="Composer mon voyage"
-        intro="Dites-nous qui part, quand et ce qui vous fait envie. Nous revenons vers vous avec un programme et un devis."
+        title="Votre voyage"
+        intro="Quatre petites étapes, et notre équipe construit le programme pour vous."
+        photo={{ src: "/destinations/cape-town-1.jpg", alt: "Camps Bay au coucher du soleil, à Cape Town" }}
       >
-        <CustomTripForm />
+        <CustomTripForm destinations={destinations} />
       </RequestDialog>
     </div>
   );
