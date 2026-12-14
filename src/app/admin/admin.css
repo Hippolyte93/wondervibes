@@ -1,0 +1,6 @@
+/* Dans l'admin, on masque l'en-tête, le pied de page et le bouton WhatsApp du site public. */
+body:has(.wv-admin) > header,
+body:has(.wv-admin) > footer,
+body:has(.wv-admin) > a[href^="https://wa.me"] {
+  display: none;
+}
