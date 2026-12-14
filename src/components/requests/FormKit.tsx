@@ -67,7 +67,9 @@ export function useRequestSubmit(kind: RequestKind, collect: (form: HTMLFormElem
         return;
       }
       setSent({ reference: json.reference, stored: json.stored, text: requestSummary(kind, data, json.reference) });
-      form.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const box = form.closest("dialog");
+      if (box) box.scrollTo({ top: 0, behavior: "smooth" });
+      else form.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch {
       setFormError("Connexion impossible. Vérifiez votre réseau et réessayez.");
     } finally {

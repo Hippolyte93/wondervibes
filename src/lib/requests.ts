@@ -9,7 +9,7 @@ export const groupTypes: Option[] = [
   { value: "famille", label: "En famille" },
   { value: "amis", label: "Entre amis" },
   { value: "couple", label: "En couple" },
-  { value: "autre", label: "Autre petit groupe" },
+  { value: "autre", label: "Autre groupe" },
 ];
 
 export const guideOptions: Option[] = [

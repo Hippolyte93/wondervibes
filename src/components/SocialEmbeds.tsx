@@ -55,10 +55,22 @@ export function InstagramProfileEmbed() {
       className="instagram-media"
       data-instgrm-permalink={url}
       data-instgrm-version="14"
-      style={{ maxWidth: 658, minWidth: 288, width: "100%", margin: "0 auto", background: "transparent", border: 0, boxShadow: "none", padding: 0 }}
+      style={{ maxWidth: 540, minWidth: 288, width: "100%", margin: "0 auto", background: "#fff", borderRadius: 16, border: 0, padding: 0, boxShadow: "0 10px 30px rgba(16, 38, 63, 0.12)" }}
     >
-      <a href={site.instagramUrl} target="_blank" rel="noopener noreferrer" style={{ display: "block", textAlign: "center" }}>
-        Voir le profil @{site.instagramHandle} sur Instagram
+      {/* Carte affichée tant que le script Instagram n'a pas chargé le profil (ou s'il est bloqué). */}
+      <a href={site.instagramUrl} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-4 px-6 py-10 text-center no-underline">
+        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-sun via-flame to-[#d62976] p-[3px]">
+          <span className="flex h-full w-full items-center justify-center rounded-full bg-white">
+            <svg viewBox="0 0 24 24" className="h-9 w-9 text-[#d62976]" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="5" />
+              <circle cx="12" cy="12" r="4" />
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+        </span>
+        <span className="font-display text-2xl font-extrabold text-ink">@{site.instagramHandle}</span>
+        <span className="max-w-xs text-ink/70">Photos, reels et souvenirs de nos voyages en groupe.</span>
+        <span className="rounded-full bg-gradient-to-br from-flame to-[#d62976] px-6 py-3 font-semibold text-white">Voir le profil sur Instagram</span>
       </a>
     </blockquote>
   );

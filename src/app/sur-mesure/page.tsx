@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { CustomTripForm } from "@/components/requests/CustomTripForm";
+import { OpenRequestButton, RequestDialog } from "@/components/requests/RequestDialog";
 
 export const metadata: Metadata = {
   title: "Voyage sur mesure",
   description:
     "En famille, entre amis ou en couple : choisissez vos destinations, WonderVibes Getaway organise tout le voyage, avec ou sans guide.",
 };
+
+const cta = "mt-8 inline-block rounded-full bg-flame px-7 py-4 text-lg font-semibold text-white hover:bg-[#d94e00]";
 
 const photos = [
   { src: "/gallery/axim-3.jpg", alt: "Table face à la mer sous un paillote, à Axim", pos: "top-0 left-0 w-[70%] -rotate-2" },
@@ -59,9 +62,9 @@ export default function SurMesurePage() {
             En famille, entre amis ou en couple, vivez une expérience unique et personnalisée. Choisissez vos destinations ou
             laissez-vous guider par nos propositions : nous nous occupons de toute la planification.
           </p>
-          <a href="#demande" className="mt-8 inline-block rounded-full bg-flame px-7 py-4 text-lg font-semibold text-white hover:bg-[#d94e00]">
+          <OpenRequestButton target="demande" className={cta}>
             Composer mon voyage
-          </a>
+          </OpenRequestButton>
         </div>
         <div className="relative h-80 md:h-[26rem]">
           {photos.map((p) => (
@@ -124,15 +127,23 @@ export default function SurMesurePage() {
         </ol>
       </section>
 
-      <section id="demande" className="mt-24 scroll-mt-24" aria-labelledby="demande-titre">
-        <h2 id="demande-titre" className="text-4xl font-extrabold">Parlez-nous de votre voyage</h2>
-        <p className="mt-3 max-w-2xl text-lg text-ink/75">
+      <section className="mt-24 rounded-3xl bg-sky px-6 py-12 text-cream md:px-12" aria-labelledby="demande-titre">
+        <h2 id="demande-titre" className="text-4xl font-extrabold text-sun!">Parlez-nous de votre voyage</h2>
+        <p className="mt-3 max-w-2xl text-lg text-cream/85">
           Quelques informations suffisent pour commencer. Nous vous recontactons pour affiner le programme et vous envoyer un devis.
         </p>
-        <div className="mt-8">
-          <CustomTripForm />
-        </div>
+        <OpenRequestButton target="demande" className={cta}>
+          Composer mon voyage
+        </OpenRequestButton>
       </section>
+
+      <RequestDialog
+        id="demande"
+        title="Composer mon voyage"
+        intro="Dites-nous qui part, quand et ce qui vous fait envie. Nous revenons vers vous avec un programme et un devis."
+      >
+        <CustomTripForm />
+      </RequestDialog>
     </div>
   );
 }

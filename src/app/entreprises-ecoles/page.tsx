@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { ProRequestForm } from "@/components/requests/ProRequestForm";
+import { OpenRequestButton, RequestDialog } from "@/components/requests/RequestDialog";
 
 export const metadata: Metadata = {
   title: "Entreprises et écoles",
   description:
     "Team building, séminaires, voyages de récompense, sorties scolaires : WonderVibes Getaway organise des packages clé en main pour les entreprises et les écoles.",
 };
+
+const cta = "mt-8 inline-block rounded-full bg-flame px-7 py-4 text-lg font-semibold text-white hover:bg-[#d94e00]";
 
 const audiences = [
   {
@@ -50,9 +53,9 @@ export default function EntreprisesEcolesPage() {
           Des sorties et des voyages de groupe clé en main, pour vos équipes comme pour vos élèves. Vous nous donnez l&apos;objectif,
           l&apos;effectif et le budget ; nous construisons le package et gérons toute l&apos;organisation.
         </p>
-        <a href="#devis" className="mt-8 inline-block rounded-full bg-flame px-7 py-4 text-lg font-semibold text-white hover:bg-[#d94e00]">
+        <OpenRequestButton target="devis" className={cta}>
           Demander un devis
-        </a>
+        </OpenRequestButton>
       </div>
 
       {audiences.map((a, k) => (
@@ -89,15 +92,23 @@ export default function EntreprisesEcolesPage() {
         </div>
       </section>
 
-      <section id="devis" className="mt-24 scroll-mt-24" aria-labelledby="devis-titre">
-        <h2 id="devis-titre" className="text-4xl font-extrabold">Demander un devis</h2>
-        <p className="mt-3 max-w-2xl text-lg text-ink/75">
-          Décrivez votre projet en quelques lignes. Nous revenons vers vous avec une proposition de package et un tarif par participant.
+      <section className="mt-24 rounded-3xl bg-sky px-6 py-12 text-cream md:px-12" aria-labelledby="devis-titre">
+        <h2 id="devis-titre" className="text-4xl font-extrabold text-sun!">Un projet pour votre équipe ou vos élèves ?</h2>
+        <p className="mt-3 max-w-2xl text-lg text-cream/85">
+          Décrivez-le en quelques lignes. Nous revenons vers vous avec une proposition de package et un tarif par participant.
         </p>
-        <div className="mt-8">
-          <ProRequestForm />
-        </div>
+        <OpenRequestButton target="devis" className={cta}>
+          Demander un devis
+        </OpenRequestButton>
       </section>
+
+      <RequestDialog
+        id="devis"
+        title="Demander un devis"
+        intro="Entreprise ou école : présentez votre projet, nous construisons le package adapté."
+      >
+        <ProRequestForm />
+      </RequestDialog>
     </div>
   );
 }

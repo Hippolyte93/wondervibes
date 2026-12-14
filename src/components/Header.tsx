@@ -24,7 +24,7 @@ export function Header() {
         <Link href="/" aria-label="WonderVibes Getaway, accueil">
           <Logo />
         </Link>
-        <nav aria-label="Navigation principale" className="hidden items-center gap-5 lg:flex xl:gap-7">
+        <nav aria-label="Navigation principale" className="hidden items-center gap-7 lg:flex">
           {nav.map((item) => (
             <Link
               key={item.href}
@@ -34,9 +34,6 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-          <Link href="/reserver" className="rounded-full bg-flame px-5 py-2.5 font-semibold text-white hover:bg-[#d94e00]">
-            Réserver ma place
-          </Link>
         </nav>
         <button
           type="button"
@@ -58,9 +55,6 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-          <Link href="/reserver" onClick={() => setOpen(false)} className="mt-2 block rounded-full bg-flame px-5 py-3 text-center font-semibold text-white">
-            Réserver ma place
-          </Link>
         </nav>
       )}
     </header>
