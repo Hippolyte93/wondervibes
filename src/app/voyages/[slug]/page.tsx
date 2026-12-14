@@ -71,25 +71,27 @@ export default async function TripPage({ params }: PageProps<"/voyages/[slug]">)
             </section>
           </div>
 
-          <section aria-labelledby="ambiance" className="mt-14">
-            <h2 id="ambiance" className="text-3xl font-extrabold">L&apos;ambiance de la destination</h2>
-            <Gallery
-              className="mt-6 grid gap-5 sm:grid-cols-2"
-              photos={trip.ambiance.map((p, k) => ({ ...p, thumbClass: k === 0 ? "aspect-[16/9] sm:col-span-2" : "aspect-[4/3]" }))}
-            />
-            <p className="mt-3 text-sm text-ink/60">
-              Photos d&apos;illustration :{" "}
-              {trip.ambiance.map((p, k) => (
-                <span key={p.src}>
-                  {k > 0 && ", "}
-                  <a href={p.creditUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                    {p.credit}
-                  </a>
-                </span>
-              ))}{" "}
-              sur Unsplash.
-            </p>
-          </section>
+          {trip.ambiance.length > 0 && (
+            <section aria-labelledby="ambiance" className="mt-14">
+              <h2 id="ambiance" className="text-3xl font-extrabold">L&apos;ambiance de la destination</h2>
+              <Gallery
+                className="mt-6 grid gap-5 sm:grid-cols-2"
+                photos={trip.ambiance.map((p, k) => ({ ...p, thumbClass: k === 0 ? "aspect-[16/9] sm:col-span-2" : "aspect-[4/3]" }))}
+              />
+              <p className="mt-3 text-sm text-ink/60">
+                Photos d&apos;illustration :{" "}
+                {trip.ambiance.map((p, k) => (
+                  <span key={p.src}>
+                    {k > 0 && ", "}
+                    <a href={p.creditUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                      {p.credit}
+                    </a>
+                  </span>
+                ))}{" "}
+                sur Unsplash.
+              </p>
+            </section>
+          )}
 
           <section aria-labelledby="galerie" className="mt-14">
             <h2 id="galerie" className="text-3xl font-extrabold">Le séjour en images</h2>
@@ -98,7 +100,9 @@ export default async function TripPage({ params }: PageProps<"/voyages/[slug]">)
               photos={[
                 { src: trip.cover, alt: `${trip.title}, ${trip.country}`, width: 1600, height: 770, thumbClass: "aspect-[2/1] sm:col-span-2" },
                 ...trip.gallery.map((src, k) => ({ src, alt: `${trip.title}, photo ${k + 1}`, width: 900, height: 560 })),
-                { src: trip.poster, alt: `Affiche du voyage ${trip.title}`, width: 905, height: 1280, thumbClass: "aspect-[905/1280]", contain: true },
+                ...(trip.poster !== trip.cover
+                  ? [{ src: trip.poster, alt: `Affiche du voyage ${trip.title}`, width: 905, height: 1280, thumbClass: "aspect-[905/1280]", contain: true }]
+                  : []),
               ]}
             />
           </section>

@@ -1,7 +1,6 @@
 "use client";
 
 import { SMALL_GROUP_MAX, budgetRanges, durations, groupTypes, guideOptions } from "@/lib/requests";
-import { trips } from "@/lib/trips";
 import { ChoiceTile, FieldError, PhotoTile, Stepper, Wizard, fieldClass, invalid, isEmail, isPhone, readForm, type WizardStep } from "./FormKit";
 
 function collect(form: HTMLFormElement) {
@@ -23,7 +22,10 @@ const guideHints: Record<string, string> = {
   "a-voir": "On en parle ensemble.",
 };
 
-const steps: WizardStep[] = [
+/** Destination proposée à l'étape « Où » (voyages du catalogue). */
+export type Destination = { title: string; country: string; photo: string };
+
+const buildSteps = (destinations: Destination[]): WizardStep[] => [
   {
     label: "Qui",
     title: "Avec qui partez-vous ?",
@@ -56,15 +58,8 @@ const steps: WizardStep[] = [
     content: () => (
       <div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-          {trips.map((t) => (
-            <PhotoTile
-              key={t.slug}
-              name="picked"
-              value={`${t.title} (${t.country})`}
-              label={t.title}
-              sub={t.country}
-              photo={t.ambiance[0]?.src ?? t.cover}
-            />
+          {destinations.map((t) => (
+            <PhotoTile key={t.title} name="picked" value={`${t.title} (${t.country})`} label={t.title} sub={t.country} photo={t.photo} />
           ))}
         </div>
         <label className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 font-semibold">
@@ -164,6 +159,6 @@ const steps: WizardStep[] = [
   },
 ];
 
-export function CustomTripForm() {
-  return <Wizard kind="sur-mesure" collect={collect} steps={steps} submitLabel="Envoyer ma demande" />;
+export function CustomTripForm({ destinations }: { destinations: Destination[] }) {
+  return <Wizard kind="sur-mesure" collect={collect} steps={buildSteps(destinations)} submitLabel="Envoyer ma demande" />;
 }
