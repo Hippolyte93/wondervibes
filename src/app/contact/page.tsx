@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ContactForm } from "@/components/ContactForm";
 import { WhatsAppIcon } from "@/components/WhatsAppButton";
 import { site, whatsappLink } from "@/lib/site";
@@ -12,6 +13,11 @@ export default function ContactPage() {
         <h1 className="text-5xl font-extrabold md:text-6xl">Nous contacter</h1>
         <p className="mt-4 max-w-md text-lg text-ink/75">
           Une question sur un voyage, un paiement ou un groupe privé ? Le plus rapide reste WhatsApp.
+        </p>
+        <p className="mt-3 max-w-md text-ink/75">
+          Pour un projet précis, passez par nos formulaires{" "}
+          <Link href="/sur-mesure" className="font-semibold text-sky underline underline-offset-4">voyage sur mesure</Link> ou{" "}
+          <Link href="/entreprises-ecoles" className="font-semibold text-sky underline underline-offset-4">entreprises et écoles</Link>.
         </p>
         <a
           href={whatsappLink()}

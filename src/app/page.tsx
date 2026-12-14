@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { JourneyHero } from "@/components/home/JourneyHero";
 import { TripCard } from "@/components/TripCard";
@@ -9,6 +10,23 @@ const steps = [
   { title: "Choisissez votre voyage", text: "Dates, programme et prix sont affichés pour chaque départ." },
   { title: "Réservez votre place", text: "Indiquez le nombre de voyageurs et vos coordonnées, en deux minutes." },
   { title: "Payez par Mobile Money", text: "T-Money, Flooz ou carte bancaire. Vous recevez la confirmation de votre place." },
+];
+
+const offers = [
+  {
+    href: "/sur-mesure",
+    photo: "/gallery/axim-3.jpg",
+    title: "Un voyage sur mesure",
+    text: "En famille, entre amis ou en couple : vous choisissez les destinations, nous planifions tout, avec ou sans guide.",
+    cta: "Composer mon voyage",
+  },
+  {
+    href: "/entreprises-ecoles",
+    photo: "/gallery/accra-akosombo-2.jpg",
+    title: "Entreprises et écoles",
+    text: "Team building, séminaires, voyages de récompense ou sorties scolaires : des packages clé en main pour vos groupes.",
+    cta: "Découvrir les packages",
+  },
 ];
 
 export default function Home() {
@@ -45,6 +63,22 @@ export default function Home() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      <section className="mx-auto mt-24 max-w-6xl px-5" aria-labelledby="autrement">
+        <h2 id="autrement" className="text-4xl font-extrabold md:text-5xl">Voyager autrement avec nous</h2>
+        <div className="mt-10 grid gap-10 md:grid-cols-2">
+          {offers.map((o) => (
+            <Link key={o.href} href={o.href} className="group block">
+              <div className="torn-photo relative aspect-[16/9] overflow-hidden shadow-lg">
+                <Image src={o.photo} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
+              </div>
+              <h3 className="mt-5 text-2xl font-bold text-ink group-hover:text-sky">{o.title}</h3>
+              <p className="mt-2 max-w-md text-ink/75">{o.text}</p>
+              <span className="mt-3 inline-block font-semibold text-sky underline underline-offset-4">{o.cta}</span>
+            </Link>
+          ))}
         </div>
       </section>
 

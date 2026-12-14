@@ -53,3 +53,9 @@ Le webhook `/api/payments/webhook` est un squelette : vérifier la signature et 
 
 Les photos de `public/destinations` viennent d'Unsplash (licence Unsplash : usage commercial libre, sans autorisation).
 Les auteurs sont crédités sur chaque fiche voyage et listés dans `src/lib/trips.ts` (champ `ambiance`).
+
+## Demandes de devis
+
+Les pages `/sur-mesure` (petits groupes : famille, amis, couple, avec ou sans guide) et `/entreprises-ecoles`
+envoient leur formulaire à `POST /api/demandes`. La demande est enregistrée dans la table `requests` de Supabase
+si celui-ci est configuré ; sinon, le client est invité à l'envoyer sur WhatsApp avec un message déjà rédigé.

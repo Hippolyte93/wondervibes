@@ -7,6 +7,8 @@ import { Logo } from "./Logo";
 
 const nav = [
   { href: "/voyages", label: "Voyages" },
+  { href: "/sur-mesure", label: "Sur mesure" },
+  { href: "/entreprises-ecoles", label: "Entreprises & écoles" },
   { href: "/reseaux", label: "Réseaux" },
   { href: "/a-propos", label: "À propos" },
   { href: "/contact", label: "Contact" },
@@ -22,7 +24,7 @@ export function Header() {
         <Link href="/" aria-label="WonderVibes Getaway, accueil">
           <Logo />
         </Link>
-        <nav aria-label="Navigation principale" className="hidden items-center gap-7 md:flex">
+        <nav aria-label="Navigation principale" className="hidden items-center gap-5 lg:flex xl:gap-7">
           {nav.map((item) => (
             <Link
               key={item.href}
@@ -38,7 +40,7 @@ export function Header() {
         </nav>
         <button
           type="button"
-          className="rounded-md p-2 md:hidden"
+          className="rounded-md p-2 lg:hidden"
           aria-expanded={open}
           aria-controls="menu-mobile"
           onClick={() => setOpen((v) => !v)}
@@ -50,7 +52,7 @@ export function Header() {
         </button>
       </div>
       {open && (
-        <nav id="menu-mobile" aria-label="Navigation mobile" className="border-t border-ink/10 px-5 pb-5 md:hidden">
+        <nav id="menu-mobile" aria-label="Navigation mobile" className="border-t border-ink/10 px-5 pb-5 lg:hidden">
           {nav.map((item) => (
             <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className="block py-3 text-lg font-medium">
               {item.label}

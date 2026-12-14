@@ -45,3 +45,20 @@ alter table public.bookings enable row level security;
 
 drop policy if exists "Voyages publiés lisibles" on public.trips;
 create policy "Voyages publiés lisibles" on public.trips for select using (published);
+
+-- Demandes de devis : voyages sur mesure (petits groupes) et sorties entreprises / écoles.
+create table if not exists public.requests (
+  id uuid primary key default gen_random_uuid(),
+  reference text unique not null,
+  kind text not null check (kind in ('sur-mesure', 'entreprise-ecole')),
+  name text not null,
+  phone text not null,
+  email text,
+  message text,
+  details jsonb not null default '{}',
+  status text not null default 'new' check (status in ('new', 'contacted', 'quoted', 'won', 'lost')),
+  created_at timestamptz not null default now()
+);
+
+-- Comme les réservations : accessibles uniquement côté serveur.
+alter table public.requests enable row level security;
