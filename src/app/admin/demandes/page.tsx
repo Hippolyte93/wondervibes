@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/admin/auth";
-import { listRequests } from "@/lib/admin/data";
+import { attempt, listRequests } from "@/lib/admin/data";
 import { durations, groupTypes, guideOptions, budgetRanges, labelOf, orgTypes, proActivities } from "@/lib/requests";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { AdminShell, Badge, Card, dateTime, NotConfigured, PageTitle } from "../_components/ui";
+import { AdminShell, DbError, Badge, Card, dateTime, NotConfigured, PageTitle } from "../_components/ui";
 import { RequestStatusSelect } from "./RequestStatusSelect";
 
 export const metadata: Metadata = { title: "Demandes de devis" };
@@ -25,7 +25,14 @@ export default async function RequestsPage() {
         <NotConfigured />
       </AdminShell>
     );
-  const requests = await listRequests();
+  const loaded = await attempt(listRequests);
+  if (loaded.error !== null)
+    return (
+      <AdminShell email={admin.email} current="/admin/demandes">
+        <DbError message={loaded.error} />
+      </AdminShell>
+    );
+  const requests = loaded.data;
   return (
     <AdminShell email={admin.email} current="/admin/demandes">
       <PageTitle title="Demandes de devis" />

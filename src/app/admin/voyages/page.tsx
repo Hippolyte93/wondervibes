@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/auth";
-import { listTrips, todayIso } from "@/lib/admin/data";
+import { attempt, listTrips, todayIso } from "@/lib/admin/data";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { AdminShell, Badge, Card, dateRange, money, NotConfigured, PageTitle, btnPrimary } from "../_components/ui";
+import { AdminShell, DbError, Badge, Card, dateRange, money, NotConfigured, PageTitle, btnPrimary } from "../_components/ui";
 import { ImportButton } from "../_components/ImportButton";
 
 export const metadata: Metadata = { title: "Voyages" };
@@ -19,7 +19,14 @@ export default async function TripsPage() {
     );
 
   const today = todayIso();
-  const trips = await listTrips();
+  const loaded = await attempt(listTrips);
+  if (loaded.error !== null)
+    return (
+      <AdminShell email={admin.email} current="/admin/voyages">
+        <DbError message={loaded.error} />
+      </AdminShell>
+    );
+  const trips = loaded.data;
   return (
     <AdminShell email={admin.email} current="/admin/voyages">
       <PageTitle title="Voyages et dates">

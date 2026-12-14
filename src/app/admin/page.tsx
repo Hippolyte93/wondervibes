@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/auth";
-import { countNewRequests, listTrips, recentBookings, todayIso } from "@/lib/admin/data";
+import { attempt, countNewRequests, listTrips, recentBookings, todayIso } from "@/lib/admin/data";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { AdminShell, Badge, BOOKING_STATUS, Card, dateRange, dateTime, FillBar, FillLegend, money, NotConfigured, PageTitle, SESSION_STATUS, StatTile, btnPrimary } from "./_components/ui";
+import { AdminShell, DbError, Badge, BOOKING_STATUS, Card, dateRange, dateTime, FillBar, FillLegend, money, NotConfigured, PageTitle, SESSION_STATUS, StatTile, btnPrimary } from "./_components/ui";
 import { ImportButton } from "./_components/ImportButton";
 
 export default async function DashboardPage() {
@@ -16,7 +16,14 @@ export default async function DashboardPage() {
   }
 
   const today = todayIso();
-  const [trips, bookings, newRequests] = await Promise.all([listTrips(), recentBookings(), countNewRequests()]);
+  const loaded = await attempt(() => Promise.all([listTrips(), recentBookings(), countNewRequests()]));
+  if (loaded.error !== null)
+    return (
+      <AdminShell email={admin.email} current="/admin">
+        <DbError message={loaded.error} />
+      </AdminShell>
+    );
+  const [trips, bookings, newRequests] = loaded.data;
   const titles = new Map(trips.map((t) => [t.slug, t.title]));
   const upcoming = trips
     .flatMap((t) => t.sessions.map((s) => ({ ...s, title: t.title, published: t.published })))

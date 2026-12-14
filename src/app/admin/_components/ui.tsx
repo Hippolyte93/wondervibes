@@ -181,3 +181,12 @@ export function NotConfigured() {
   );
 }
 
+
+export function DbError({ message }: { message: string }) {
+  return (
+    <Card title="La base de données a répondu par une erreur">
+      <p className="text-ink/75">Les données n’ont pas pu être lues. Transmettez ce message à votre développeur :</p>
+      <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-ink/5 p-3 text-sm text-[#b42318]">{message}</pre>
+    </Card>
+  );
+}

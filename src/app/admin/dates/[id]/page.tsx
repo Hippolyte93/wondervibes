@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
-import { getSessionDetail } from "@/lib/admin/data";
-import { AdminShell, Badge, Card, dateRange, dateTime, FillBar, money, PageTitle, PAYMENT_METHODS, SESSION_STATUS, StatTile, btnGhost } from "../../_components/ui";
+import { attempt, getSessionDetail } from "@/lib/admin/data";
+import { AdminShell, DbError, Badge, Card, dateRange, dateTime, FillBar, money, PageTitle, PAYMENT_METHODS, SESSION_STATUS, StatTile, btnGhost } from "../../_components/ui";
 import { BookingStatusSelect, ParticipantForm } from "./ParticipantForm";
 
 export const metadata: Metadata = { title: "Inscrits" };
@@ -12,7 +12,14 @@ const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "")}`;
 export default async function SessionPage({ params }: PageProps<"/admin/dates/[id]">) {
   const admin = await requireAdmin();
   const { id } = await params;
-  const detail = await getSessionDetail(decodeURIComponent(id));
+  const loaded = await attempt(() => getSessionDetail(decodeURIComponent(id)));
+  if (loaded.error !== null)
+    return (
+      <AdminShell email={admin.email} current="/admin/voyages">
+        <DbError message={loaded.error} />
+      </AdminShell>
+    );
+  const detail = loaded.data;
   if (!detail) notFound();
   const { session, trip, bookings } = detail;
 

@@ -46,9 +46,27 @@ function db() {
   return supabase;
 }
 
-function check<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+type DbErr = { message?: string; code?: string; details?: string; hint?: string };
+
+/** Message lisible pour une erreur Supabase (le code, le message et l'indice quand il y en a). */
+function describe(e: DbErr, status?: number) {
+  const parts = [e.code, e.message, e.details, e.hint].filter((x) => x && String(x).trim());
+  return parts.length ? parts.join(" · ") : `Erreur ${status ?? "inconnue"} de la base de données`;
+}
+
+function check<T>(res: { data: T | null; error: DbErr | null; status?: number }): T {
+  if (res.error) throw new Error(describe(res.error, res.status));
   return res.data as T;
+}
+
+/** Charge des données de l'admin ; en cas d'échec, renvoie le message d'erreur au lieu de planter la page. */
+export async function attempt<T>(load: () => Promise<T>): Promise<{ data: T; error: null } | { data: null; error: string }> {
+  try {
+    return { data: await load(), error: null };
+  } catch (e) {
+    console.error("Admin : lecture Supabase impossible", e);
+    return { data: null, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** Tous les voyages (publiés ou non) avec leurs dates et le remplissage de chaque date. */
@@ -92,7 +110,8 @@ export async function recentBookings(limit = 8): Promise<BookingRow[]> {
 }
 
 export async function countNewRequests(): Promise<number> {
-  const res = await db().from("requests").select("id", { count: "exact", head: true }).eq("status", "new");
-  if (res.error) throw new Error(res.error.message);
+  // Requête GET (et non HEAD) pour que Supabase renvoie le détail en cas d'erreur.
+  const res = await db().from("requests").select("id", { count: "exact" }).eq("status", "new").limit(1);
+  if (res.error) throw new Error(describe(res.error, res.status));
   return res.count ?? 0;
 }

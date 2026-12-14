@@ -124,6 +124,14 @@ drop policy if exists "Dates des voyages publiés lisibles" on public.trip_sessi
 create policy "Dates des voyages publiés lisibles" on public.trip_sessions for select
   using (exists (select 1 from public.trips t where t.slug = trip_slug and t.published));
 
+-- Droits du serveur du site (clé secrète). Supabase les donne d'habitude tout seul,
+-- mais pas quand l'option « exposer automatiquement les nouvelles tables » est désactivée.
+grant usage on schema public to service_role;
+grant all on public.trips, public.trip_sessions, public.bookings, public.requests to service_role;
+grant select on public.session_fill to service_role;
+-- Lecture publique (navigateur) limitée par les règles RLS ci-dessus.
+grant select on public.trips, public.trip_sessions to anon, authenticated;
+
 -- ─── Photos ─────────────────────────────────────────────────────────────────
 -- Dossier public pour les affiches et photos envoyées depuis l'admin.
 insert into storage.buckets (id, name, public)

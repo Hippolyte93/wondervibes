@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
-import { getTrip, todayIso } from "@/lib/admin/data";
-import { AdminShell, Badge, Card, dateRange, FillBar, FillLegend, money, PageTitle, SESSION_STATUS, btnGhost } from "../../_components/ui";
+import { attempt, getTrip, todayIso } from "@/lib/admin/data";
+import { AdminShell, DbError, Badge, Card, dateRange, FillBar, FillLegend, money, PageTitle, SESSION_STATUS, btnGhost } from "../../_components/ui";
 import { TripForm } from "../TripForm";
 import { DeleteSessionButton, SessionForm } from "../SessionForm";
 
@@ -13,7 +13,14 @@ export default async function EditTripPage({ params, searchParams }: PageProps<"
   const admin = await requireAdmin();
   const { slug } = await params;
   const { nouveau } = await searchParams;
-  const trip = await getTrip(slug);
+  const loaded = await attempt(() => getTrip(slug));
+  if (loaded.error !== null)
+    return (
+      <AdminShell email={admin.email} current="/admin/voyages">
+        <DbError message={loaded.error} />
+      </AdminShell>
+    );
+  const trip = loaded.data;
   if (!trip) notFound();
   const today = todayIso();
   const upcoming = trip.sessions.filter((s) => s.end_date >= today);
