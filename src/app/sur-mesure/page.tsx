@@ -139,8 +139,9 @@ export default function SurMesurePage() {
 
       <RequestDialog
         id="demande"
-        title="Composer mon voyage"
-        intro="Dites-nous qui part, quand et ce qui vous fait envie. Nous revenons vers vous avec un programme et un devis."
+        title="Votre voyage"
+        intro="Quatre petites étapes, et notre équipe construit le programme pour vous."
+        photo={{ src: "/destinations/cape-town-1.jpg", alt: "Camps Bay au coucher du soleil, à Cape Town" }}
       >
         <CustomTripForm />
       </RequestDialog>

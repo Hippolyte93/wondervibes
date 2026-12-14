@@ -104,8 +104,9 @@ export default function EntreprisesEcolesPage() {
 
       <RequestDialog
         id="devis"
-        title="Demander un devis"
-        intro="Entreprise ou école : présentez votre projet, nous construisons le package adapté."
+        title="Votre sortie de groupe"
+        intro="Quatre étapes pour présenter votre projet, et nous construisons le package adapté."
+        photo={{ src: "/destinations/ada-treasure-island-2.jpg", alt: "Balade en bateau sur la rivière, à Ada" }}
       >
         <ProRequestForm />
       </RequestDialog>
