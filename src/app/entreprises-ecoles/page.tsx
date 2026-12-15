@@ -17,7 +17,7 @@ const audiences = [
     id: "entreprises",
     title: "Pour les entreprises",
     intro: "Renforcer une équipe, récompenser ses collaborateurs ou réunir tout le monde loin du bureau.",
-    photo: { src: "/gallery/accra-akosombo-2.jpg", alt: "Jet ski sur le lac Volta, à Akosombo" },
+    photo: { src: "/gallery/accra-akosombo-2.jpg", alt: "Le groupe en bateau sur le lac Volta, à Akosombo" },
     packages: [
       { title: "Team building", text: "Une journée ou un week-end d'activités en équipe, au bord de l'eau ou en pleine nature." },
       { title: "Séminaire ou retraite", text: "Un hôtel au calme, une salle de réunion et des moments de détente entre les sessions." },
@@ -29,7 +29,7 @@ const audiences = [
     id: "ecoles",
     title: "Pour les écoles",
     intro: "Des sorties qui complètent les cours, avec un encadrement pensé pour les élèves.",
-    photo: { src: "/gallery/safari-valley-2.jpg", alt: "Véhicule de safari dans la savane, à Safari Valley" },
+    photo: { src: "/gallery/safari-valley-2.jpg", alt: "La navette de Safari Valley, au Ghana" },
     packages: [
       { title: "Sortie pédagogique", text: "Sites historiques, parcs naturels, visites culturelles : un programme construit avec les enseignants." },
       { title: "Voyage de fin d'année", text: "Un séjour de quelques jours pour finir l'année scolaire sur un beau souvenir." },
@@ -109,7 +109,7 @@ export default async function EntreprisesEcolesPage() {
         id="devis"
         title="Votre sortie de groupe"
         intro="Quatre étapes pour présenter votre projet, et nous construisons le package adapté."
-        photo={{ src: "/destinations/ada-treasure-island-2.jpg", alt: "Balade en bateau sur la rivière, à Ada" }}
+        photo={{ src: "/gallery/safari-valley-1.jpg", alt: "Dîner de groupe à Safari Valley" }}
       >
         <ProRequestForm destinations={destinations} />
       </RequestDialog>

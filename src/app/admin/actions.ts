@@ -108,6 +108,26 @@ export async function setTripPublished(slug: string, published: boolean) {
   updateTag(CATALOG_TAG);
 }
 
+/**
+ * Supprime un voyage et ses dates (suppression en cascade dans la base).
+ * Refusé si des voyageurs ont réservé : dans ce cas on masque le voyage au lieu de l'effacer.
+ */
+export async function deleteTrip(slug: string): Promise<FormState> {
+  await requireAdmin();
+  const supabase = db();
+  const { count, error } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("trip_slug", slug)
+    .in("status", ["pending_payment", "paid"]);
+  if (error) return { error: error.message };
+  if (count) return { error: "Des voyageurs ont réservé ce voyage : décochez plutôt « Visible sur le site » pour le masquer." };
+  const res = await supabase.from("trips").delete().eq("slug", slug);
+  if (res.error) return { error: res.error.message };
+  updateTag(CATALOG_TAG);
+  redirect("/admin/voyages?supprime=1");
+}
+
 /** Prépare l'envoi d'une photo : le navigateur l'envoie ensuite directement à Supabase. */
 export async function prepareUpload(slug: string, fileName: string) {
   await requireAdmin();

@@ -12,6 +12,7 @@ import { formatFcfa } from "@/lib/site";
 import { TripTag } from "@/components/TripCard";
 import { journeyState } from "./journey";
 import { DestinationCollage } from "./DestinationCollage";
+import { heroAmbiance, heroCover } from "./heroPhotos";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -150,12 +151,12 @@ function Journey3D({ departures }: { departures: Departures }) {
         <div className="absolute inset-x-5 top-24 h-[34vh] md:inset-x-auto md:right-[4%] md:top-1/2 md:h-[70vh] md:w-[50%] md:-translate-y-[46%]">
           {journeyTrips.map((trip, k) => (
             <div key={trip.slug} className="hidden md:block">
-              <DestinationCollage photos={trip.ambiance} visible={active === k + 1 && resting} />
+              <DestinationCollage photos={heroAmbiance[trip.slug] ?? trip.ambiance} visible={active === k + 1 && resting} />
             </div>
           ))}
           {journeyTrips.map((trip, k) => (
             <div key={trip.slug} className="md:hidden">
-              <DestinationCollage photos={trip.ambiance} visible={active === k + 1 && resting} compact />
+              <DestinationCollage photos={heroAmbiance[trip.slug] ?? trip.ambiance} visible={active === k + 1 && resting} compact />
             </div>
           ))}
         </div>
@@ -234,7 +235,7 @@ function JourneyLite({ departures }: { departures: Departures }) {
             <span aria-hidden="true" className="absolute -left-[39px] top-2 h-3.5 w-3.5 rounded-full border-2 border-cream bg-sun" />
             <Link href={`/voyages/${trip.slug}`} className="block">
               <div className="torn-photo relative aspect-[33/16] overflow-hidden">
-                <Image src={trip.cover} alt="" fill sizes="100vw" className="object-cover" />
+                <Image src={heroCover[trip.slug] ?? trip.cover} alt="" fill sizes="100vw" className="object-cover" />
               </div>
               <p className="mt-3 font-semibold"><DateLine d={departures[trip.slug]} /></p>
               <h2 className="text-3xl font-extrabold uppercase">{trip.title}</h2>

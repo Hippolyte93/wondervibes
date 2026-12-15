@@ -17,7 +17,7 @@ const steps = [
 const offers = [
   {
     href: "/sur-mesure",
-    photo: "/gallery/axim-3.jpg",
+    photo: "/photos/axim/terrasse-ocean.jpg",
     title: "Un voyage sur mesure",
     text: "En famille, entre amis ou en couple : vous choisissez les destinations, nous planifions tout, avec ou sans guide.",
     cta: "Personnaliser mon voyage",

@@ -25,6 +25,7 @@ export default async function TripPage({ params }: PageProps<"/voyages/[slug]">)
   const trip = await getUpcomingTrip(slug);
   if (!trip) notFound();
   const dates = trip.upcoming;
+  const unsplash = trip.ambiance.filter((p) => p.creditUrl);
 
   return (
     <article>
@@ -75,21 +76,27 @@ export default async function TripPage({ params }: PageProps<"/voyages/[slug]">)
             <section aria-labelledby="ambiance" className="mt-14">
               <h2 id="ambiance" className="text-3xl font-extrabold">L&apos;ambiance de la destination</h2>
               <Gallery
-                className="mt-6 grid gap-5 sm:grid-cols-2"
-                photos={trip.ambiance.map((p, k) => ({ ...p, thumbClass: k === 0 ? "aspect-[16/9] sm:col-span-2" : "aspect-[4/3]" }))}
+                className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3"
+                photos={trip.ambiance.map((p, k) => ({
+                  ...p,
+                  // Photos en hauteur (téléphone) : vignettes verticales. Une photo en largeur en tête prend deux colonnes.
+                  thumbClass: p.height > p.width ? "aspect-[4/5]" : k === 0 ? "col-span-2 aspect-[16/10] sm:aspect-auto sm:min-h-64" : "aspect-[4/5]",
+                }))}
               />
-              <p className="mt-3 text-sm text-ink/60">
-                Photos d&apos;illustration :{" "}
-                {trip.ambiance.map((p, k) => (
-                  <span key={p.src}>
-                    {k > 0 && ", "}
-                    <a href={p.creditUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                      {p.credit}
-                    </a>
-                  </span>
-                ))}{" "}
-                sur Unsplash.
-              </p>
+              {unsplash.length > 0 && (
+                <p className="mt-3 text-sm text-ink/60">
+                  Photos d&apos;illustration :{" "}
+                  {unsplash.map((p, k) => (
+                    <span key={p.src}>
+                      {k > 0 && ", "}
+                      <a href={p.creditUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                        {p.credit}
+                      </a>
+                    </span>
+                  ))}{" "}
+                  sur Unsplash.
+                </p>
+              )}
             </section>
           )}
 
@@ -99,7 +106,7 @@ export default async function TripPage({ params }: PageProps<"/voyages/[slug]">)
               className="mt-6 grid gap-5 sm:grid-cols-2"
               photos={[
                 { src: trip.cover, alt: `${trip.title}, ${trip.country}`, width: 1600, height: 770, thumbClass: "aspect-[2/1] sm:col-span-2" },
-                ...trip.gallery.map((src, k) => ({ src, alt: `${trip.title}, photo ${k + 1}`, width: 900, height: 560 })),
+                ...trip.gallery.map((src, k) => ({ src, alt: `${trip.title}, photo ${k + 1}`, width: 900, height: 1200, thumbClass: "aspect-square", position: "50% 30%" })),
                 ...(trip.poster !== trip.cover
                   ? [{ src: trip.poster, alt: `Affiche du voyage ${trip.title}`, width: 905, height: 1280, thumbClass: "aspect-[905/1280]", contain: true }]
                   : []),

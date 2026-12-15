@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { Photo } from "@/lib/trips";
+import type { Photo } from "@/lib/photos";
 
 // Emplacements des photos (en % du cadre), du plus grand au plus petit.
 const SLOTS = [

@@ -9,7 +9,7 @@ import { ImportButton } from "../_components/ImportButton";
 
 export const metadata: Metadata = { title: "Voyages" };
 
-export default async function TripsPage() {
+export default async function TripsPage({ searchParams }: PageProps<"/admin/voyages">) {
   const admin = await requireAdmin();
   if (!getSupabaseAdmin())
     return (
@@ -27,6 +27,7 @@ export default async function TripsPage() {
       </AdminShell>
     );
   const trips = loaded.data;
+  const { supprime } = await searchParams;
   return (
     <AdminShell email={admin.email} current="/admin/voyages">
       <PageTitle title="Voyages et dates">
@@ -34,6 +35,12 @@ export default async function TripsPage() {
           + Nouveau voyage
         </Link>
       </PageTitle>
+
+      {supprime && (
+        <p role="status" className="mb-6 rounded-xl bg-[#e3f4e8] p-4 font-medium text-[#1d6b36]">
+          Voyage supprimé.
+        </p>
+      )}
 
       {trips.length === 0 ? (
         <Card title="Aucun voyage dans la base">

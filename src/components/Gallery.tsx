@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
-type Photo = { src: string; alt: string; width: number; height: number; thumbClass?: string; contain?: boolean };
+type Photo = { src: string; alt: string; width: number; height: number; thumbClass?: string; contain?: boolean; position?: string };
 
 /** Galerie avec agrandissement plein écran (Échap ou clic pour fermer, flèches pour naviguer). */
 export function Gallery({ photos, className = "" }: { photos: Photo[]; className?: string }) {
@@ -30,7 +30,14 @@ export function Gallery({ photos, className = "" }: { photos: Photo[]; className
             onClick={() => setIndex(k)}
             className={`group relative block w-full cursor-zoom-in overflow-hidden ${p.contain ? "rounded-xl shadow-xl shadow-ink/15" : "torn-photo"} ${p.thumbClass ?? "aspect-[4/3]"}`}
           >
-            <Image src={p.src} alt={p.alt} fill sizes="(min-width: 1024px) 40vw, (min-width: 640px) 50vw, 100vw" className={`${p.contain ? "object-contain" : "object-cover"} transition-transform duration-500 group-hover:scale-105`} />
+            <Image
+              src={p.src}
+              alt={p.alt}
+              fill
+              sizes="(min-width: 1024px) 40vw, (min-width: 640px) 50vw, 100vw"
+              style={p.position ? { objectPosition: p.position } : undefined}
+              className={`${p.contain ? "object-contain" : "object-cover"} transition-transform duration-500 group-hover:scale-105`}
+            />
             <span className="sr-only">Agrandir la photo</span>
           </button>
         ))}
