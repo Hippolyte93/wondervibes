@@ -5,7 +5,8 @@ import { TripCard } from "@/components/TripCard";
 import { WhatsAppIcon } from "@/components/WhatsAppButton";
 import { departureSummary } from "@/lib/trips";
 import { getUpcomingTrips } from "@/lib/upcoming";
-import { whatsappLink } from "@/lib/site";
+import { InstagramLogo, InstagramProfileEmbed, TikTokLogo, TikTokProfileEmbed } from "@/components/SocialEmbeds";
+import { site, whatsappLink } from "@/lib/site";
 
 const steps = [
   { title: "Choisissez votre voyage", text: "Dates, programme et prix sont affichés pour chaque départ." },
@@ -29,6 +30,32 @@ const offers = [
     cta: "Découvrir les packages",
   },
 ];
+
+/** Une carte blanche par réseau : en-tête cliquable, puis le profil intégré. */
+function SocialPanel({ name, handle, href, badge, logo, children }: {
+  name: string;
+  handle: string;
+  href: string;
+  badge: string;
+  logo: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-3xl bg-white text-ink shadow-[0_30px_60px_-30px_rgba(0,0,0,0.6)]">
+      <a href={href} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 border-b border-ink/10 px-5 py-4">
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ${badge}`}>{logo}</span>
+        <span className="min-w-0">
+          <span className="block font-display text-lg font-extrabold leading-tight">{name}</span>
+          <span className="block truncate text-sm text-ink/60">@{handle}</span>
+        </span>
+        <span className="ml-auto shrink-0 rounded-full border border-ink/15 px-4 py-1.5 text-sm font-semibold transition-colors group-hover:border-ink group-hover:bg-ink group-hover:text-cream">
+          S&apos;abonner
+        </span>
+      </a>
+      <div className="flex flex-1 items-center justify-center p-2 sm:p-5">{children}</div>
+    </div>
+  );
+}
 
 export default async function Home() {
   const upcoming = await getUpcomingTrips();
@@ -93,26 +120,44 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="mx-auto mt-24 grid max-w-6xl gap-10 px-5 md:grid-cols-2" aria-label="Nous suivre et nous écrire">
-        <div className="rounded-3xl bg-ink p-8 text-cream md:p-10">
-          <h2 className="text-3xl font-extrabold text-sun">Les voyages en vidéo</h2>
-          <p className="mt-3 max-w-sm text-cream/80">
-            Ambiance, coulisses et souvenirs des derniers groupes sur TikTok et Instagram.
-          </p>
-          <Link href="/reseaux" className="mt-6 inline-block rounded-full bg-cream px-6 py-3 font-semibold text-ink hover:bg-sun">
-            Voir nos vidéos
-          </Link>
+      <section id="reseaux" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-3 sm:px-5" aria-labelledby="reseaux-titre">
+        <div className="rounded-[2rem] bg-ink px-3 py-10 text-cream sm:px-8 md:px-10 md:py-14">
+          <div className="px-2 sm:px-0">
+            <h2 id="reseaux-titre" className="font-script! text-5xl font-normal tracking-normal text-sun! md:text-6xl">Suivez l&apos;aventure</h2>
+            <p className="mt-4 max-w-lg text-lg text-cream/80">
+              Ambiances, coulisses et souvenirs des derniers groupes : retrouvez-nous sur TikTok et Instagram.
+            </p>
+          </div>
+          <div className="mt-10 grid gap-6 lg:grid-cols-2">
+            <SocialPanel name="TikTok" handle={site.tiktokHandle} href={site.tiktokUrl} badge="bg-black" logo={<TikTokLogo className="h-5 w-5" />}>
+              <TikTokProfileEmbed />
+            </SocialPanel>
+            <SocialPanel
+              name="Instagram"
+              handle={site.instagramHandle}
+              href={site.instagramUrl}
+              badge="bg-linear-to-br from-sun via-flame to-[#d62976]"
+              logo={<InstagramLogo className="h-5 w-5" />}
+            >
+              <InstagramProfileEmbed />
+            </SocialPanel>
+          </div>
         </div>
-        <div className="rounded-3xl border-2 border-ink/10 p-8 md:p-10">
-          <h2 className="text-3xl font-extrabold">Une question avant de partir ?</h2>
-          <p className="mt-3 max-w-sm text-ink/75">
-            Écrivez-nous sur WhatsApp, on vous répond rapidement pour les places, les paiements ou le programme.
-          </p>
+      </section>
+
+      <section className="mx-auto mt-10 max-w-6xl px-5" aria-labelledby="question">
+        <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border-2 border-ink/10 p-8 md:flex-row md:items-center md:p-10">
+          <div>
+            <h2 id="question" className="text-3xl font-extrabold">Une question avant de partir ?</h2>
+            <p className="mt-3 max-w-lg text-ink/75">
+              Écrivez-nous sur WhatsApp, on vous répond rapidement pour les places, les paiements ou le programme.
+            </p>
+          </div>
           <a
             href={whatsappLink()}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#1fa855] px-6 py-3 font-semibold text-white hover:bg-[#178a45]"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#1fa855] px-6 py-3 font-semibold text-white hover:bg-[#178a45]"
           >
             <WhatsAppIcon className="h-5 w-5" /> Écrire sur WhatsApp
           </a>

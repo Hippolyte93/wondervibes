@@ -9,7 +9,11 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" }],
   },
   async redirects() {
-    return [{ source: "/tiktok", destination: "/reseaux", permanent: true }];
+    // Les réseaux sont maintenant affichés directement sur la page d'accueil.
+    return [
+      { source: "/reseaux", destination: "/#reseaux", permanent: true },
+      { source: "/tiktok", destination: "/#reseaux", permanent: true },
+    ];
   },
   turbopack: {
     rules: {

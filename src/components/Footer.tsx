@@ -37,7 +37,7 @@ export function Footer() {
             <li><Link className="hover:underline" href="/reserver">Réserver</Link></li>
             <li><Link className="hover:underline" href="/sur-mesure">Voyage sur mesure</Link></li>
             <li><Link className="hover:underline" href="/entreprises-ecoles">Entreprises et écoles</Link></li>
-            <li><Link className="hover:underline" href="/reseaux">Réseaux</Link></li>
+            <li><Link className="hover:underline" href="/#reseaux">Réseaux</Link></li>
             <li><Link className="hover:underline" href="/a-propos">À propos</Link></li>
             <li><Link className="hover:underline" href="/contact">Contact</Link></li>
           </ul>
