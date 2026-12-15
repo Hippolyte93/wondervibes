@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
-import { attempt, getTrip, todayIso } from "@/lib/admin/data";
+import { AMBIANCE_SQL, attempt, getTrip, sqlEditorUrl, todayIso } from "@/lib/admin/data";
+import { codeAmbiance, codeGallery } from "@/lib/catalog";
+import { cleanAmbiance } from "@/lib/photos";
 import { AdminShell, DbError, Badge, Card, dateRange, FillBar, FillLegend, money, PageTitle, SESSION_STATUS, btnGhost } from "../../_components/ui";
 import { TripForm } from "../TripForm";
 import { DeleteSessionButton, SessionForm } from "../SessionForm";
@@ -90,7 +92,16 @@ export default async function EditTripPage({ params, searchParams }: PageProps<"
       </Card>
 
       <h2 className="mb-4 font-display text-2xl font-bold text-ink">Fiche du voyage</h2>
-      <TripForm trip={trip} />
+      <TripForm
+        trip={trip}
+        gallery={trip.gallery.length ? trip.gallery : codeGallery(trip.slug)}
+        ambiance={
+          // Colonne absente : la ligne lue avec select("*") n'a pas de clé `ambiance`.
+          "ambiance" in trip
+            ? { ready: true, photos: cleanAmbiance(trip.ambiance) ?? codeAmbiance(trip.slug) }
+            : { ready: false, sql: AMBIANCE_SQL, editorUrl: sqlEditorUrl() }
+        }
+      />
 
       <Card title="Supprimer le voyage" className="mt-8">
         <p className="mb-4 max-w-2xl text-sm text-ink/70">

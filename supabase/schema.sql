@@ -31,6 +31,8 @@ alter table public.trips add column if not exists gallery text[] not null defaul
 alter table public.trips add column if not exists lat double precision;
 alter table public.trips add column if not exists lon double precision;
 alter table public.trips add column if not exists updated_at timestamptz not null default now();
+-- Photos d'ambiance de la destination : [{"src", "alt", "width", "height"}]. Null = photos prévues dans le code.
+alter table public.trips add column if not exists ambiance jsonb;
 
 -- ─── Dates (sessions) d'un voyage ───────────────────────────────────────────
 -- Un même voyage peut partir plusieurs fois dans l'année.

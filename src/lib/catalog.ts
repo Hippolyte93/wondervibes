@@ -1,6 +1,6 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { agencyAmbiance, agencyGallery } from "@/lib/photos";
+import { agencyAmbiance, agencyGallery, cleanAmbiance, type Photo } from "@/lib/photos";
 import { trips as staticTrips, type Trip, type TripSession } from "@/lib/trips";
 
 /** Tag de cache du catalogue : l'admin l'invalide à chaque modification. */
@@ -18,6 +18,8 @@ export type TripRow = {
   poster_url: string | null;
   cover_url: string | null;
   gallery: string[];
+  /** Photos d'ambiance ; absent tant que la colonne n'existe pas, null si jamais renseigné (photos du code). */
+  ambiance?: Photo[] | null;
   lat: number | null;
   lon: number | null;
   published: boolean;
@@ -50,7 +52,17 @@ export function sessionFromRow(s: SessionRow, fill?: FillRow): TripSession {
   };
 }
 
-/** Transforme une ligne Supabase en voyage du site. Les photos d'ambiance viennent du code (src/lib/photos.ts). */
+/** Photos d'ambiance prévues dans le code pour un voyage (src/lib/photos.ts), utilisées tant que l'admin n'en a pas enregistré. */
+export function codeAmbiance(slug: string): Photo[] {
+  return staticTrips.find((s) => s.slug === slug)?.ambiance ?? agencyAmbiance[slug] ?? [];
+}
+
+/** Galerie prévue dans le code pour un voyage, utilisée quand la base n'en a pas. */
+export function codeGallery(slug: string): string[] {
+  return staticTrips.find((s) => s.slug === slug)?.gallery ?? agencyGallery[slug] ?? [];
+}
+
+/** Transforme une ligne Supabase en voyage du site. */
 export function tripFromRow(t: TripRow, sessions: TripSession[]): Trip {
   const known = staticTrips.find((s) => s.slug === t.slug);
   const cover = t.cover_url || known?.cover || t.poster_url || FALLBACK_IMAGE;
@@ -65,9 +77,9 @@ export function tripFromRow(t: TripRow, sessions: TripSession[]): Trip {
     note: t.note ?? undefined,
     poster: t.poster_url || known?.poster || cover,
     cover,
-    gallery: t.gallery.length ? t.gallery : (known?.gallery ?? agencyGallery[t.slug] ?? []),
+    gallery: t.gallery.length ? t.gallery : codeGallery(t.slug),
     coords: t.lat != null && t.lon != null ? { lat: t.lat, lon: t.lon } : (known?.coords ?? { lat: 6.13, lon: 1.22 }),
-    ambiance: known?.ambiance ?? agencyAmbiance[t.slug] ?? [],
+    ambiance: cleanAmbiance(t.ambiance) ?? codeAmbiance(t.slug),
     sessions: [...sessions].sort((a, b) => a.startDate.localeCompare(b.startDate)),
   };
 }

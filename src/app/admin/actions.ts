@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin, signIn, signOut } from "@/lib/admin/auth";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { cleanAmbiance } from "@/lib/photos";
 import { trips as staticTrips } from "@/lib/trips";
 
 export type FormState = { error?: string; errors?: Record<string, string>; ok?: string } | undefined;
@@ -51,6 +52,14 @@ export async function logout() {
 
 // ─── Voyages ────────────────────────────────────────────────────────────────
 
+function parseAmbiance(value: FormDataEntryValue | null) {
+  try {
+    return cleanAmbiance(JSON.parse(String(value ?? "[]"))) ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function saveTrip(_: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
   const original = text(fd, "original_slug");
@@ -85,6 +94,8 @@ export async function saveTrip(_: FormState, fd: FormData): Promise<FormState> {
     lon: lon ? Number(lon) : null,
     published: fd.get("published") === "on",
     updated_at: new Date().toISOString(),
+    // Le champ n'est envoyé que si la colonne existe dans la base (voir hasAmbianceColumn).
+    ...(fd.has("ambiance") ? { ambiance: parseAmbiance(fd.get("ambiance")) } : {}),
   };
 
   const supabase = db();
@@ -143,28 +154,38 @@ export async function prepareUpload(slug: string, fileName: string) {
 const EXAMPLE_SESSION_IDS = ["ada-treasure-island-2027-03-20", "accra-akosombo-2027-04-23"];
 
 /** Copie dans la base les voyages écrits dans le code du site (une fois, au démarrage). */
+/** Retire la clé (et non seulement la valeur) : supabase-js liste les colonnes à partir des clés des lignes. */
+function withoutAmbiance<T extends { ambiance?: unknown }>(row: T): Omit<T, "ambiance"> {
+  const copy: Partial<T> = { ...row };
+  delete copy.ambiance;
+  return copy as Omit<T, "ambiance">;
+}
+
 export async function importStaticTrips(): Promise<FormState> {
   await requireAdmin();
   const supabase = db();
-  const { error } = await supabase.from("trips").upsert(
-    staticTrips.map((t) => ({
-      slug: t.slug,
-      title: t.title,
-      country: t.country,
-      price_fcfa: t.price,
-      pitch: t.pitch,
-      included: t.included,
-      programme: t.programme,
-      note: t.note ?? null,
-      poster_url: t.poster,
-      cover_url: t.cover,
-      gallery: t.gallery,
-      lat: t.coords.lat,
-      lon: t.coords.lon,
-      published: true,
-    })),
-    { onConflict: "slug", ignoreDuplicates: true },
-  );
+  const rows = staticTrips.map((t) => ({
+    slug: t.slug,
+    title: t.title,
+    country: t.country,
+    price_fcfa: t.price,
+    pitch: t.pitch,
+    included: t.included,
+    programme: t.programme,
+    note: t.note ?? null,
+    poster_url: t.poster,
+    cover_url: t.cover,
+    gallery: t.gallery,
+    lat: t.coords.lat,
+    lon: t.coords.lon,
+    published: true,
+    ambiance: t.ambiance,
+  }));
+  let { error } = await supabase.from("trips").upsert(rows, { onConflict: "slug", ignoreDuplicates: true });
+  if (error && /ambiance/.test(error.message)) {
+    // Colonne pas encore créée : on importe sans les photos d'ambiance (le site garde celles du code).
+    ({ error } = await supabase.from("trips").upsert(rows.map((r) => withoutAmbiance(r)), { onConflict: "slug", ignoreDuplicates: true }));
+  }
   if (error) return { error: error.message };
   const sessions = staticTrips.flatMap((t) =>
     t.sessions.filter((s) => !EXAMPLE_SESSION_IDS.includes(s.id)).map((s) => ({
