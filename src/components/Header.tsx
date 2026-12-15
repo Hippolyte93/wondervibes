@@ -6,13 +6,17 @@ import { useState } from "react";
 import { Logo } from "./Logo";
 
 const nav = [
+  { href: "/", label: "Accueil" },
   { href: "/voyages", label: "Voyages" },
   { href: "/sur-mesure", label: "Sur mesure" },
   { href: "/entreprises-ecoles", label: "Entreprises & écoles" },
-  { href: "/reseaux", label: "Réseaux" },
   { href: "/a-propos", label: "À propos" },
   { href: "/contact", label: "Contact" },
 ];
+
+function isActive(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
 
 export function Header() {
   const pathname = usePathname();
@@ -29,7 +33,8 @@ export function Header() {
             <Link
               key={item.href}
               href={item.href}
-              className={`font-medium hover:text-sky ${pathname.startsWith(item.href) ? "text-sky" : "text-ink"}`}
+              className={`font-medium hover:text-sky ${isActive(pathname, item.href) ? "text-sky" : "text-ink"}`}
+              aria-current={isActive(pathname, item.href) ? "page" : undefined}
             >
               {item.label}
             </Link>
