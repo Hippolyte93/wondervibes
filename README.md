@@ -45,7 +45,8 @@ Mise en route pas à pas : [docs/admin-supabase.md](docs/admin-supabase.md).
 ## Modifier les voyages
 
 Les voyages sont dans `src/lib/trips.ts` (repris des affiches). Les images sont dans `public/posters` (affiche complète),
-`public/covers` (photo principale) et `public/gallery`.
+`public/covers` (photo principale) et `public/gallery` (photos du séjour avec les voyageurs). Ces chemins sont aussi
+enregistrés dans la base Supabase : pour changer une photo, remplacez le fichier en gardant son nom.
 
 ## Paiement
 
@@ -57,10 +58,15 @@ puis démarre le paiement :
 
 Le webhook `/api/payments/webhook` est un squelette : vérifier la signature et mettre à jour la réservation avant la mise en production.
 
-## Photos d'ambiance
+## Photos
 
-Les photos de `public/destinations` viennent d'Unsplash (licence Unsplash : usage commercial libre, sans autorisation).
-Les auteurs sont crédités sur chaque fiche voyage et listés dans `src/lib/trips.ts` (champ `ambiance`).
+- **Photos de l'agence** (décembre 2026) : listées dans `src/lib/photos.ts`, fichiers dans `public/photos/<voyage>`
+  (ambiance), `public/gallery`, `public/covers` et `public/clients` (page À propos). Elles ont été agrandies et nettoyées
+  des artefacts de compression WhatsApp avec Real-ESRGAN (modèle `realesr-general-x4v3`, force de débruitage 0,5).
+- **Animation d'accueil** : elle garde ses photos d'origine (`src/components/home/heroPhotos.ts`, `public/hero`) en
+  attendant sa refonte.
+- **Photos d'illustration** : celles de `public/destinations` viennent d'Unsplash (licence Unsplash : usage commercial
+  libre, sans autorisation). Les auteurs sont crédités sur les fiches qui les utilisent encore (Ada).
 
 ## Demandes de devis
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { agencyAmbiance, agencyGallery } from "@/lib/photos";
 import { trips as staticTrips, type Trip, type TripSession } from "@/lib/trips";
 
 /** Tag de cache du catalogue : l'admin l'invalide à chaque modification. */
@@ -49,7 +50,7 @@ export function sessionFromRow(s: SessionRow, fill?: FillRow): TripSession {
   };
 }
 
-/** Transforme une ligne Supabase en voyage du site. Les photos d'ambiance restent celles du code. */
+/** Transforme une ligne Supabase en voyage du site. Les photos d'ambiance viennent du code (src/lib/photos.ts). */
 export function tripFromRow(t: TripRow, sessions: TripSession[]): Trip {
   const known = staticTrips.find((s) => s.slug === t.slug);
   const cover = t.cover_url || known?.cover || t.poster_url || FALLBACK_IMAGE;
@@ -64,9 +65,9 @@ export function tripFromRow(t: TripRow, sessions: TripSession[]): Trip {
     note: t.note ?? undefined,
     poster: t.poster_url || known?.poster || cover,
     cover,
-    gallery: t.gallery.length ? t.gallery : (known?.gallery ?? []),
+    gallery: t.gallery.length ? t.gallery : (known?.gallery ?? agencyGallery[t.slug] ?? []),
     coords: t.lat != null && t.lon != null ? { lat: t.lat, lon: t.lon } : (known?.coords ?? { lat: 6.13, lon: 1.22 }),
-    ambiance: known?.ambiance ?? [],
+    ambiance: known?.ambiance ?? agencyAmbiance[t.slug] ?? [],
     sessions: [...sessions].sort((a, b) => a.startDate.localeCompare(b.startDate)),
   };
 }

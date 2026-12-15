@@ -6,6 +6,7 @@ import { attempt, getTrip, todayIso } from "@/lib/admin/data";
 import { AdminShell, DbError, Badge, Card, dateRange, FillBar, FillLegend, money, PageTitle, SESSION_STATUS, btnGhost } from "../../_components/ui";
 import { TripForm } from "../TripForm";
 import { DeleteSessionButton, SessionForm } from "../SessionForm";
+import { DeleteTripButton } from "../DeleteTripButton";
 
 export const metadata: Metadata = { title: "Modifier un voyage" };
 
@@ -90,6 +91,14 @@ export default async function EditTripPage({ params, searchParams }: PageProps<"
 
       <h2 className="mb-4 font-display text-2xl font-bold text-ink">Fiche du voyage</h2>
       <TripForm trip={trip} />
+
+      <Card title="Supprimer le voyage" className="mt-8">
+        <p className="mb-4 max-w-2xl text-sm text-ink/70">
+          Pour un voyage de test ou créé par erreur. Ses dates sont supprimées avec lui. Si des voyageurs ont réservé, la
+          suppression est refusée : décochez plutôt « Visible sur le site » pour le masquer.
+        </p>
+        <DeleteTripButton slug={trip.slug} title={trip.title} />
+      </Card>
     </AdminShell>
   );
 }

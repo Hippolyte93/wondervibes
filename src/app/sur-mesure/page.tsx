@@ -13,9 +13,9 @@ export const metadata: Metadata = {
 const cta = "mt-8 inline-block rounded-full bg-flame px-7 py-4 text-lg font-semibold text-white hover:bg-[#d94e00]";
 
 const photos = [
-  { src: "/gallery/axim-3.jpg", alt: "Table face à la mer sous un paillote, à Axim", pos: "top-0 left-0 w-[70%] -rotate-2" },
-  { src: "/gallery/cape-town-2.jpg", alt: "Balade en quad dans les dunes de sable blanc", pos: "top-[38%] right-0 w-[62%] rotate-2" },
-  { src: "/gallery/accra-akosombo-3.jpg", alt: "Piscine d'un hôtel entourée de palmiers", pos: "bottom-0 left-[6%] w-[52%] -rotate-1" },
+  { src: "/photos/axim/terrasse-ocean.jpg", alt: "Terrasse face à l'océan, à Axim", pos: "top-0 left-0 w-[70%] -rotate-2" },
+  { src: "/gallery/cape-town-2.jpg", alt: "Balade en quad dans les dunes de sable blanc, au Cap", pos: "top-[38%] right-0 w-[62%] rotate-2" },
+  { src: "/photos/accra-akosombo/piscine-hotel.jpg", alt: "Piscine d'un hôtel entourée de palmiers, à Accra", pos: "bottom-0 left-[6%] w-[52%] -rotate-1" },
 ];
 
 const audiences = [
@@ -143,7 +143,7 @@ export default async function SurMesurePage() {
         id="demande"
         title="Votre voyage"
         intro="Quatre petites étapes, et notre équipe construit le programme pour vous."
-        photo={{ src: "/destinations/cape-town-1.jpg", alt: "Camps Bay au coucher du soleil, à Cape Town" }}
+        photo={{ src: "/gallery/cape-town-3.jpg", alt: "Deux voyageuses dans les rues colorées de Bo-Kaap, au Cap" }}
       >
         <CustomTripForm destinations={destinations} />
       </RequestDialog>
