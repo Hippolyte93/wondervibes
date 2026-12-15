@@ -19,7 +19,7 @@ const offers = [
     photo: "/gallery/axim-3.jpg",
     title: "Un voyage sur mesure",
     text: "En famille, entre amis ou en couple : vous choisissez les destinations, nous planifions tout, avec ou sans guide.",
-    cta: "Composer mon voyage",
+    cta: "Personnaliser mon voyage",
   },
   {
     href: "/entreprises-ecoles",
@@ -52,7 +52,7 @@ export default async function Home() {
         {upcoming.length > nextTrips.length && (
           <div className="mt-14 text-center">
             <Link href="/voyages" className="inline-block rounded-full bg-ink px-7 py-3 font-semibold text-cream hover:bg-sky">
-              Voir les {upcoming.length} voyages
+              Plus de destinations
             </Link>
           </div>
         )}
