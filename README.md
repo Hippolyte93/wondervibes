@@ -47,6 +47,8 @@ Mise en route pas à pas : [docs/admin-supabase.md](docs/admin-supabase.md).
 Les voyages sont dans `src/lib/trips.ts` (repris des affiches). Les images sont dans `public/posters` (affiche complète),
 `public/covers` (photo principale) et `public/gallery` (photos du séjour avec les voyageurs). Ces chemins sont aussi
 enregistrés dans la base Supabase : pour changer une photo, remplacez le fichier en gardant son nom.
+Une fois Supabase branché, toute la fiche (textes, prix, dates, photo principale, affiche, galerie, photos d'ambiance et
+leurs légendes) se modifie dans l'admin, sans toucher au code.
 
 ## Paiement
 

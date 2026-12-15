@@ -86,6 +86,21 @@ export async function listTrips(): Promise<AdminTrip[]> {
   return check<TripRow[]>(trips).map((t) => ({ ...t, sessions: all.filter((s) => s.trip_slug === t.slug) }));
 }
 
+/** SQL à lancer une fois dans Supabase pour activer les photos d'ambiance dans l'admin. */
+export const AMBIANCE_SQL = "alter table public.trips add column if not exists ambiance jsonb;";
+
+/** Vrai si la colonne `ambiance` existe (sinon l'admin affiche la marche à suivre au lieu du champ). */
+export async function hasAmbianceColumn(): Promise<boolean> {
+  const { error } = await db().from("trips").select("ambiance").limit(1);
+  return !(error && (error.code === "42703" || /ambiance/.test(error.message ?? "")));
+}
+
+/** Lien vers l'éditeur SQL du projet Supabase (déduit de SUPABASE_URL), ou null. */
+export function sqlEditorUrl(): string | null {
+  const ref = process.env.SUPABASE_URL?.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+  return ref ? `https://supabase.com/dashboard/project/${ref}/sql/new` : null;
+}
+
 export async function getTrip(slug: string): Promise<AdminTrip | null> {
   return (await listTrips()).find((t) => t.slug === slug) ?? null;
 }

@@ -80,3 +80,10 @@ en quelques secondes. Tant que Supabase n'est pas branché, le site continue d'a
 - **Inscrire quelqu'un à la main** : pour une réservation faite sur WhatsApp ou à l'agence. Elle compte dans les places.
 - **Liste Excel** : sur la page d'une date, « Télécharger la liste » donne un fichier qui s'ouvre dans Excel ou Google Sheets.
 - **Photos** : elles sont envoyées dans le dossier `voyages` de Supabase Storage (créé par le script de l'étape 2).
+- **Photos d'un voyage** : la fiche d'un voyage se règle entièrement dans l'admin. *Photo principale* (bandeau et
+  cartes), *Affiche*, *Galerie* (section « Le séjour en images ») et *Photos d'ambiance* (section « L'ambiance de la
+  destination », avec une légende par photo). Les flèches ← → changent l'ordre ; la première photo d'ambiance sert aussi
+  de vignette dans le formulaire « Sur mesure ».
+- **Photos d'ambiance sur une base créée avant décembre 2026** : l'admin affiche un encadré jaune avec une ligne SQL à
+  lancer une seule fois dans **SQL Editor** (`alter table public.trips add column if not exists ambiance jsonb;`).
+  Relancer tout `supabase/schema.sql` fait la même chose.

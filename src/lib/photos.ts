@@ -71,3 +71,34 @@ export const groupPhotos: Photo[] = [
   { src: "/gallery/cape-town-1.jpg", alt: "Le groupe dans le cadre face à Table Mountain, au Cap", width: 1350, height: 1800 },
   { src: "/gallery/axim-1.jpg", alt: "Les voyageuses au coucher du soleil, à Axim", width: 1010, height: 1800 },
 ];
+
+const MAX_AMBIANCE = 24;
+/** Image du site (/...) ou envoyée depuis l'admin (Supabase Storage) : les seules sources que next/image accepte ici. */
+const isImage = (v: unknown): v is string =>
+  typeof v === "string" && v.length < 600 && (/^\/(?!\/)/.test(v) || /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//.test(v));
+const isLink = (v: unknown): v is string => typeof v === "string" && v.length < 600 && v.startsWith("https://");
+const dim = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : fallback);
+
+/**
+ * Nettoie une liste de photos d'ambiance venue de la base ou du formulaire de l'admin.
+ * Renvoie null si la valeur n'est pas une liste (colonne absente ou jamais remplie : on garde alors les photos du code).
+ */
+export function cleanAmbiance(value: unknown): Photo[] | null {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  return value
+    .filter((p): p is Record<string, unknown> => {
+      const src = !!p && typeof p === "object" ? (p as Record<string, unknown>).src : null;
+      if (!isImage(src) || seen.has(src)) return false;
+      seen.add(src);
+      return true;
+    })
+    .slice(0, MAX_AMBIANCE)
+    .map((p) => ({
+      src: p.src as string,
+      alt: typeof p.alt === "string" ? p.alt.trim().slice(0, 200) : "",
+      width: dim(p.width, 1200),
+      height: dim(p.height, 900),
+      ...(typeof p.credit === "string" && isLink(p.creditUrl) ? { credit: p.credit.slice(0, 80), creditUrl: p.creditUrl } : {}),
+    }));
+}

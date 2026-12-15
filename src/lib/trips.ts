@@ -19,7 +19,7 @@ export type Trip = {
   cover: string;
   gallery: string[];
   coords: { lat: number; lon: number };
-  /** Photos d'ambiance de la destination (Unsplash, licence libre). */
+  /** Photos d'ambiance de la destination (section « L'ambiance de la destination »), modifiables dans l'admin. */
   ambiance: Photo[];
 };
 

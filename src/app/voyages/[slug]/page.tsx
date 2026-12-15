@@ -79,6 +79,7 @@ export default async function TripPage({ params }: PageProps<"/voyages/[slug]">)
                 className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3"
                 photos={trip.ambiance.map((p, k) => ({
                   ...p,
+                  alt: p.alt || `${trip.title}, photo d'ambiance ${k + 1}`,
                   // Photos en hauteur (téléphone) : vignettes verticales. Une photo en largeur en tête prend deux colonnes.
                   thumbClass: p.height > p.width ? "aspect-[4/5]" : k === 0 ? "col-span-2 aspect-[16/10] sm:aspect-auto sm:min-h-64" : "aspect-[4/5]",
                 }))}
