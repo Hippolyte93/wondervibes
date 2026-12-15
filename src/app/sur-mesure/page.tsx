@@ -65,7 +65,7 @@ export default async function SurMesurePage() {
             laissez-vous guider par nos propositions : nous nous occupons de toute la planification.
           </p>
           <OpenRequestButton target="demande" className={cta}>
-            Composer mon voyage
+            Personnaliser mon voyage
           </OpenRequestButton>
         </div>
         <div className="relative h-80 md:h-[26rem]">
@@ -135,7 +135,7 @@ export default async function SurMesurePage() {
           Quelques informations suffisent pour commencer. Nous vous recontactons pour affiner le programme et vous envoyer un devis.
         </p>
         <OpenRequestButton target="demande" className={cta}>
-          Composer mon voyage
+          Personnaliser mon voyage
         </OpenRequestButton>
       </section>
 
