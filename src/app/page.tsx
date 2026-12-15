@@ -32,6 +32,8 @@ const offers = [
 
 export default async function Home() {
   const upcoming = await getUpcomingTrips();
+  // Déjà triés par date de départ : on garde les 3 prochains (les voyages sans date passent en dernier).
+  const nextTrips = upcoming.slice(0, 3);
   const departures = Object.fromEntries(upcoming.map((t) => [t.slug, departureSummary(t)]));
   return (
     <>
@@ -43,10 +45,17 @@ export default async function Home() {
           <Link href="/voyages" className="font-semibold text-sky underline underline-offset-4">Tous les voyages</Link>
         </div>
         <div className="mt-10 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
-          {upcoming.map((trip) => (
+          {nextTrips.map((trip) => (
             <TripCard key={trip.slug} trip={trip} />
           ))}
         </div>
+        {upcoming.length > nextTrips.length && (
+          <div className="mt-14 text-center">
+            <Link href="/voyages" className="inline-block rounded-full bg-ink px-7 py-3 font-semibold text-cream hover:bg-sky">
+              Voir les {upcoming.length} voyages
+            </Link>
+          </div>
+        )}
       </section>
 
       <section className="mt-28 bg-sand/60 py-20" aria-labelledby="comment">
