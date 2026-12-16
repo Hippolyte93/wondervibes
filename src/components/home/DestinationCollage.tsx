@@ -1,25 +1,32 @@
 import Image from "next/image";
 import type { Photo } from "@/lib/photos";
 
-// Emplacements des photos (en % du cadre), du plus grand au plus petit.
+// Emplacements des photos (en % du cadre), du plus grand au plus petit. Cadres en hauteur : les photos de l'agence sont
+// prises au téléphone.
 const SLOTS = [
-  { box: "left-[2%] top-[8%] w-[72%] h-[62%]", rotate: -2, main: true },
-  { box: "right-0 top-0 w-[36%] h-[44%]", rotate: 4 },
-  { box: "left-[18%] bottom-0 w-[40%] h-[40%]", rotate: 3 },
-  { box: "right-[3%] bottom-[4%] w-[32%] h-[36%]", rotate: -4 },
+  { box: "left-[4%] top-[6%] w-[48%] h-[82%]", rotate: -2, main: true },
+  { box: "right-[2%] top-0 w-[38%] h-[48%]", rotate: 4 },
+  { box: "right-[6%] bottom-[2%] w-[34%] h-[42%]", rotate: -3 },
+  { box: "left-[45%] top-[36%] w-[22%] h-[28%]", rotate: 6 },
+];
+// Sur mobile : deux photos côte à côte.
+const COMPACT = [
+  { box: "left-[4%] top-[2%] w-[54%] h-[96%]", rotate: -2, main: true },
+  { box: "right-[2%] top-[12%] w-[42%] h-[78%]", rotate: 4 },
 ];
 
-/** Grand affichage de photos de la destination, à côté du cadre « Trip ». */
+/** Grand affichage de photos du pays, à côté du cadre de l'escale. */
 export function DestinationCollage({ photos, visible, compact = false }: { photos: Photo[]; visible: boolean; compact?: boolean }) {
-  const shown = photos.slice(0, compact ? 2 : 4);
+  const slots = compact ? COMPACT : SLOTS;
+  const shown = photos.slice(0, slots.length);
   return (
     <div aria-hidden={!visible} className="pointer-events-none absolute inset-0">
       {shown.map((p, k) => {
-        const slot = SLOTS[k];
+        const slot = slots[k];
         return (
           <figure
             key={p.src}
-            className={`absolute ${slot.box} bg-cream p-2 pb-3 shadow-2xl shadow-ink/30 transition-all ease-out md:p-2.5 md:pb-4`}
+            className={`absolute ${slot.box} bg-cream p-2 pb-3 shadow-2xl shadow-ink/30 transition-all ease-out md:p-2.5 ${slot.main && !compact ? "md:pb-11" : "md:pb-4"}`}
             style={{
               opacity: visible ? 1 : 0,
               transform: visible
@@ -34,13 +41,14 @@ export function DestinationCollage({ photos, visible, compact = false }: { photo
                 src={p.src}
                 alt={p.alt}
                 fill
-                sizes={slot.main ? "(min-width: 900px) 40vw, 90vw" : "(min-width: 900px) 20vw, 45vw"}
+                sizes={slot.main ? "(min-width: 900px) 26vw, 55vw" : "(min-width: 900px) 20vw, 45vw"}
                 className={`object-cover ${slot.main && visible ? "animate-kenburns" : ""}`}
               />
             </div>
             {slot.main && !compact && (
-              <figcaption className="absolute -top-7 left-0 rounded-full bg-cream/90 px-2.5 py-0.5 text-[11px] text-ink/75">
-                {p.alt} (photo {p.credit}, Unsplash)
+              <figcaption className="absolute inset-x-3 bottom-1.5 line-clamp-2 text-[12px] leading-tight text-ink/75">
+                {p.alt}
+                {p.credit && ` (photo ${p.credit}, Unsplash)`}
               </figcaption>
             )}
           </figure>

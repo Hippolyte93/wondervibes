@@ -65,10 +65,16 @@ Le webhook `/api/payments/webhook` est un squelette : vérifier la signature et 
 - **Photos de l'agence** (décembre 2026) : listées dans `src/lib/photos.ts`, fichiers dans `public/photos/<voyage>`
   (ambiance), `public/gallery`, `public/covers` et `public/clients` (page À propos). Elles ont été agrandies et nettoyées
   des artefacts de compression WhatsApp avec Real-ESRGAN (modèle `realesr-general-x4v3`, force de débruitage 0,5).
-- **Animation d'accueil** : elle garde ses photos d'origine (`src/components/home/heroPhotos.ts`, `public/hero`) en
-  attendant sa refonte.
+- **Globe d'accueil** : une escale par pays (`src/components/home/countries.ts` : nom, lieux, texte, photos). Les voyages
+  du catalogue s'y rangent d'après leur champ « pays » ; un pays sans voyage prévu propose le sur-mesure. Les terres et
+  les contours des pays viennent de Natural Earth (domaine public), générés par `scripts/generate-world.mjs`.
+  On change d'escale avec le billet « Décoller pour… » et le bouton retour, les flèches du clavier, un glissement du
+  doigt sur mobile ou la barre des pays (grand écran) ; le défilement vertical fait simplement descendre la page.
+  À chaque arrivée sur l'accueil, 0,8 seconde après l'apparition du globe, l'avion fait tout seul le premier vol
+  (vers le Ghana), puis une bulle et un doigt animé invitent à toucher le billet. L'invitation disparaît dès que le
+  visiteur pilote lui-même. L'icône de la main vient de Phosphor Icons (licence MIT).
 - **Photos d'illustration** : celles de `public/destinations` viennent d'Unsplash (licence Unsplash : usage commercial
-  libre, sans autorisation). Les auteurs sont crédités sur les fiches qui les utilisent encore (Ada).
+  libre, sans autorisation). Les auteurs sont crédités sur la fiche qui les utilise encore (Ada).
 
 ## Demandes de devis
 

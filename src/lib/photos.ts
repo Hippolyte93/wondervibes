@@ -31,8 +31,13 @@ export const agencyAmbiance: Record<string, Photo[]> = {
     { src: "/photos/cape-town/grande-roue.jpg", alt: "La grande roue du Waterfront au coucher du soleil", width: 1012, height: 1800 },
   ],
   "abidjan-assinie": [
+    { src: "/photos/abidjan-assinie/assinie-hotel-plage.jpg", alt: "Cocotiers et océan depuis l'hôtel, à Assinie", width: 1350, height: 1800 },
     { src: "/photos/abidjan-assinie/pont-nuit.jpg", alt: "Un pont d'Abidjan illuminé la nuit", width: 1012, height: 1800 },
+    { src: "/photos/abidjan-assinie/piscine-rooftop-nuit.jpg", alt: "Piscine sur le toit face aux tours d'Abidjan, la nuit", width: 1350, height: 1800 },
+    { src: "/photos/abidjan-assinie/balancoires-drapeaux.jpg", alt: "Balançoires et drapeaux ivoiriens sur la plage", width: 1350, height: 1800 },
     { src: "/photos/abidjan-assinie/lagune-nuit.jpg", alt: "Abidjan et la lagune Ébrié, la nuit", width: 1012, height: 1800 },
+    { src: "/photos/abidjan-assinie/restaurant-plage.jpg", alt: "Déjeuner sous les parasols, au bord de la plage", width: 1350, height: 1800 },
+    { src: "/photos/abidjan-assinie/noix-de-coco.jpg", alt: "Noix de coco fraîches à l'ombre des palmiers", width: 1350, height: 1800 },
   ],
   "zanzibar": [
     { src: "/photos/zanzibar/boutre.jpg", alt: "En boutre sur l'eau turquoise de Zanzibar", width: 1350, height: 1800 },
