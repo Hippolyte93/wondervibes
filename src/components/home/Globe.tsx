@@ -364,7 +364,17 @@ const FOV = 38;
 
 /* ---------- Scène ---------- */
 
-function Scene({ stops, flightRef, activeRef }: { stops: GlobeStop[]; flightRef: RefObject<Flight>; activeRef: RefObject<number> }) {
+function Scene({
+  stops,
+  flightRef,
+  activeRef,
+  onReady,
+}: {
+  stops: GlobeStop[];
+  flightRef: RefObject<Flight>;
+  activeRef: RefObject<number>;
+  onReady?: () => void;
+}) {
   const vecs = useMemo(() => stops.map((s) => toVec3(s.lat, s.lon)), [stops]);
   const texture = useMemo(() => dotTexture(), []);
   const shadowTexture = useMemo(() => softShadowTexture(), []);
@@ -411,7 +421,11 @@ function Scene({ stops, flightRef, activeRef }: { stops: GlobeStop[]; flightRef:
     const v = scratch.current;
     const mem = memo.current;
     const f = flightRef.current;
-    if (startTime.current === null) startTime.current = clock.elapsedTime;
+    if (startTime.current === null) {
+      // Première image : le globe est à l'écran (la page peut lancer le vol de démonstration).
+      startTime.current = clock.elapsedTime;
+      onReady?.();
+    }
     const a = vecs[f.from];
     const b = vecs[f.to === f.from ? (f.from + 1) % vecs.length : f.to];
     const t = f.t;
@@ -507,18 +521,17 @@ function Scene({ stops, flightRef, activeRef }: { stops: GlobeStop[]; flightRef:
     const fly = Math.pow(flying, 0.6) * (0.94 + 0.03 * THREE.MathUtils.clamp(angle / 0.6, 0, 1));
     v.orbit.copy(v.up).multiplyScalar(3.0);
     v.orbit.y -= 0.5;
+    // Écran vertical (mobile) : on recule pour voir tout le globe aux escales.
+    if (aspect < 1) v.orbit.multiplyScalar(1 + (1 - aspect) * 0.9);
+    // Entrée en piqué au chargement. Elle ne touche que la vue d'ensemble : si l'avion décolle pendant l'entrée
+    // (vol de démonstration), la caméra plonge directement de l'espace jusque derrière lui.
+    const intro = THREE.MathUtils.smootherstep(clock.elapsedTime - startTime.current, 0, 2.6);
+    v.orbit.multiplyScalar(1 + (1 - intro) * 2.2);
     v.chase
       .copy(v.pos)
       .addScaledVector(v.fwd, -(0.45 + angle * 0.25) * reach)
       .addScaledVector(v.up, (0.14 + angle * 0.35) * reach);
     v.cam.copy(v.orbit).lerp(v.chase, fly);
-
-    // Écran vertical (mobile) : on recule pour voir tout le globe aux escales.
-    if (aspect < 1) v.cam.multiplyScalar(1 + (1 - aspect) * 0.9 * (1 - fly));
-
-    // Entrée en piqué au chargement.
-    const intro = THREE.MathUtils.smootherstep(clock.elapsedTime - startTime.current, 0, 2.6);
-    v.cam.multiplyScalar(1 + (1 - intro) * 2.2);
 
     // Parallaxe au pointeur (pas pendant le vol, pour que l'avion reste net à l'écran).
     v.cam.x += pointer.current.x * 0.12 * (1 - fly);
@@ -590,10 +603,13 @@ export default function Globe({
   stops,
   flightRef,
   activeRef,
+  onReady,
 }: {
   stops: GlobeStop[];
   flightRef: RefObject<Flight>;
   activeRef: RefObject<number>;
+  /** Appelé une fois, à la première image affichée. */
+  onReady?: () => void;
 }) {
   const start = toVec3(stops[0].lat, stops[0].lon).multiplyScalar(9);
   return (
@@ -603,7 +619,7 @@ export default function Globe({
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
       aria-hidden="true"
     >
-      <Scene stops={stops} flightRef={flightRef} activeRef={activeRef} />
+      <Scene stops={stops} flightRef={flightRef} activeRef={activeRef} onReady={onReady} />
     </Canvas>
   );
 }

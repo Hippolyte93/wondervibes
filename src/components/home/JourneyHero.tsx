@@ -172,8 +172,8 @@ function saveGuide(value: Guide) {
     // stockage indisponible (navigation privée) : le guide reviendra à la prochaine visite
   }
 }
-/** Délai avant le vol de démonstration, si le visiteur ne touche à rien (en millisecondes). */
-const DEMO_DELAY = 4000;
+/** Délai entre l'apparition du globe et le vol de démonstration, si le visiteur ne touche à rien (en millisecondes). */
+const DEMO_DELAY = 1000;
 
 function Journey3D({ trips }: { trips: HeroTrip[] }) {
   const byCountry = useTripsByCountry(trips);
@@ -184,12 +184,15 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
   // Lus par le globe à chaque image, sans re-rendu.
   const flightRef = useRef<Flight>({ from: 0, to: 1, t: 0, landings: 0 });
   const activeRef = useRef(0);
-  const engine = useRef({ stop: 0, target: 0, flying: false, tween: null as gsap.core.Tween | null });
+  // pace : multiplie la durée du prochain vol (le vol de démonstration prend son temps).
+  const engine = useRef({ stop: 0, target: 0, flying: false, pace: 1, tween: null as gsap.core.Tween | null });
   const [view, setView] = useState<JourneyView>({ stop: 0, leg: null, target: 0 });
   const [hasFlown, setHasFlown] = useState(false);
   const [guide, setGuide] = useState<Guide>(readGuide);
   const [demoNow, setDemoNow] = useState(false); // le vol de démonstration a eu lieu pendant cette visite
   const [touch] = useState(() => window.matchMedia("(hover: none)").matches);
+  const [globeReady, setGlobeReady] = useState(false);
+  const onGlobeReady = useCallback(() => setGlobeReady(true), []);
 
   /** Fait voler l'avion, en ligne droite, de l'escale actuelle vers la destination demandée. */
   const launch = useCallback(function launch() {
@@ -202,7 +205,8 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
       return;
     }
     e.flying = true;
-    const duration = 2 + Math.min(arcAngle(stops[from], stops[to]), 1.2) * 1.6;
+    const duration = (2 + Math.min(arcAngle(stops[from], stops[to]), 1.2) * 1.6) * e.pace;
+    e.pace = 1;
     flightRef.current = { ...flightRef.current, from, to, t: 0 };
     setView({ stop: from, leg: { from, to }, target: to });
     setHasFlown(true);
@@ -259,10 +263,11 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
     request(base - 1);
   }, [request, takeControl]);
 
-  // Vol de démonstration : si le visiteur regarde le globe sans y toucher, l'avion part tout seul vers
-  // la première escale, puis une bulle l'invite à continuer. Une seule fois (le navigateur s'en souvient).
+  // Vol de démonstration : une seconde après l'apparition du globe (dans la foulée de l'entrée en piqué),
+  // l'avion part tout seul vers la première escale, puis une bulle invite à continuer.
+  // Une seule fois (le navigateur s'en souvient), et seulement si le globe est à l'écran.
   useEffect(() => {
-    if (guide !== "") return;
+    if (guide !== "" || !globeReady) return;
     const section = sectionRef.current;
     if (!section) return;
     let visible = false;
@@ -277,9 +282,10 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
         saveGuide("auto");
         setGuide("auto");
         setDemoNow(true);
+        e.pace = 1.45;
         request(1);
       }, wait);
-      wait = 2500; // en revenant sur le globe, la démonstration part un peu plus vite
+      wait = 1200; // en revenant sur le globe après être descendu dans la page
     };
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -295,7 +301,7 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
       document.removeEventListener("visibilitychange", arm);
       window.clearTimeout(timer);
     };
-  }, [guide, request]);
+  }, [guide, globeReady, request]);
 
   useEffect(() => {
     const e = engine.current;
@@ -391,7 +397,7 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
         className="absolute inset-0 bg-[linear-gradient(180deg,#bfe0fb_0%,#e6f1f7_25%,#fdf7e7_50%,#fde3b8_75%,#f9c58a_100%)] bg-[length:100%_300%] bg-[position:50%_0%]"
       />
       <div className="absolute inset-0">
-        <Globe stops={stops} flightRef={flightRef} activeRef={activeRef} />
+        <Globe stops={stops} flightRef={flightRef} activeRef={activeRef} onReady={onGlobeReady} />
       </div>
       {/* Photos du pays : à droite sur grand écran, en haut sur mobile (plus petites sur les écrans courts) ; masquées pendant le vol. */}
       <div className="absolute inset-x-5 top-24 h-[34vh] max-md:[@media(max-height:700px)]:top-[4.75rem] max-md:[@media(max-height:700px)]:h-[27vh] md:inset-x-auto md:right-[4%] md:top-[calc(50%-4rem)] md:h-[64vh] md:w-[46%] md:-translate-y-1/2">
