@@ -151,6 +151,30 @@ function CountryPanel({ country, trips }: { country: Country; trips: HeroTrip[] 
 /** Où en est le voyage : escale où l'avion est posé, vol en cours, destination demandée. */
 type JourneyView = { stop: number; leg: { from: number; to: number } | null; target: number };
 
+/**
+ * Guide du globe, gardé d'une visite à l'autre dans le navigateur :
+ * « auto » = le vol de démonstration a eu lieu, « done » = le visiteur a déjà fait décoller l'avion lui-même.
+ */
+type Guide = "" | "auto" | "done";
+const GUIDE_KEY = "wv-globe-guide";
+function readGuide(): Guide {
+  try {
+    const value = localStorage.getItem(GUIDE_KEY);
+    return value === "auto" || value === "done" ? value : "";
+  } catch {
+    return "";
+  }
+}
+function saveGuide(value: Guide) {
+  try {
+    localStorage.setItem(GUIDE_KEY, value);
+  } catch {
+    // stockage indisponible (navigation privée) : le guide reviendra à la prochaine visite
+  }
+}
+/** Délai avant le vol de démonstration, si le visiteur ne touche à rien (en millisecondes). */
+const DEMO_DELAY = 4000;
+
 function Journey3D({ trips }: { trips: HeroTrip[] }) {
   const byCountry = useTripsByCountry(trips);
   const sectionRef = useRef<HTMLElement>(null);
@@ -163,6 +187,9 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
   const engine = useRef({ stop: 0, target: 0, flying: false, tween: null as gsap.core.Tween | null });
   const [view, setView] = useState<JourneyView>({ stop: 0, leg: null, target: 0 });
   const [hasFlown, setHasFlown] = useState(false);
+  const [guide, setGuide] = useState<Guide>(readGuide);
+  const [demoNow, setDemoNow] = useState(false); // le vol de démonstration a eu lieu pendant cette visite
+  const [touch] = useState(() => window.matchMedia("(hover: none)").matches);
 
   /** Fait voler l'avion, en ligne droite, de l'escale actuelle vers la destination demandée. */
   const launch = useCallback(function launch() {
@@ -213,16 +240,62 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
     },
     [launch],
   );
+  /** Le visiteur pilote lui-même : plus de démonstration ni d'invitation à toucher le billet. */
+  const takeControl = useCallback(() => {
+    setGuide("done");
+    saveGuide("done");
+  }, []);
   const next = useCallback(() => {
     const e = engine.current;
     const base = e.flying ? e.target : e.stop;
+    takeControl();
     request(base === LAST ? 0 : base + 1);
-  }, [request]);
+  }, [request, takeControl]);
   const prev = useCallback(() => {
     const e = engine.current;
     const base = e.flying ? e.target : e.stop;
-    if (base > 0) request(base - 1);
-  }, [request]);
+    if (base === 0) return;
+    takeControl();
+    request(base - 1);
+  }, [request, takeControl]);
+
+  // Vol de démonstration : si le visiteur regarde le globe sans y toucher, l'avion part tout seul vers
+  // la première escale, puis une bulle l'invite à continuer. Une seule fois (le navigateur s'en souvient).
+  useEffect(() => {
+    if (guide !== "") return;
+    const section = sectionRef.current;
+    if (!section) return;
+    let visible = false;
+    let timer = 0;
+    let wait = DEMO_DELAY;
+    const arm = () => {
+      window.clearTimeout(timer);
+      if (!visible || document.hidden) return;
+      timer = window.setTimeout(() => {
+        const e = engine.current;
+        if (e.flying || e.stop !== 0) return;
+        saveGuide("auto");
+        setGuide("auto");
+        setDemoNow(true);
+        request(1);
+      }, wait);
+      wait = 2500; // en revenant sur le globe, la démonstration part un peu plus vite
+    };
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.intersectionRatio >= 0.6;
+        arm();
+      },
+      { threshold: [0, 0.6] },
+    );
+    observer.observe(section);
+    document.addEventListener("visibilitychange", arm);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", arm);
+      window.clearTimeout(timer);
+    };
+  }, [guide, request]);
 
   useEffect(() => {
     const e = engine.current;
@@ -265,6 +338,15 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
       else prev();
     }
   };
+
+  // Invitation à toucher le billet, tant que le visiteur ne l'a pas fait lui-même (après la démonstration).
+  const action = touch ? "Touchez le billet" : "Cliquez sur le billet";
+  const hint =
+    guide === "auto" && !view.leg
+      ? demoNow
+        ? { text: `À vous ! ${action} pour continuer`, delay: 0.6 }
+        : { text: `${action} pour décoller`, delay: 2.4 }
+      : null;
 
   const shown = view.leg ? -1 : view.stop; // panneau et photos affichés (aucun pendant le vol)
   const highlighted = view.leg ? view.target : view.stop;
@@ -324,7 +406,11 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
           </div>
         ))}
       </div>
-      <div className="pointer-events-none relative mx-auto flex h-full max-w-6xl items-end px-4 pb-[6.75rem] pt-20 md:items-center md:px-5 md:pb-40">
+      <div
+        className={`pointer-events-none relative mx-auto flex h-full max-w-6xl items-end px-4 pt-20 transition-[padding] duration-500 md:items-center md:px-5 md:pb-40 ${
+          hint ? "pb-[9.75rem]" : "pb-[6.75rem]"
+        }`}
+      >
         <div className="relative min-h-[15rem] w-full md:min-h-[26rem] md:w-[42%]">
           {[null, ...countries].map((country, k) => (
             <div
@@ -367,6 +453,7 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
                   : `${upcoming}/${LAST}`
             }
             nudge={!hasFlown}
+            hint={hint}
             onClick={next}
           />
         </div>
@@ -380,7 +467,10 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
           <button
             key={label}
             type="button"
-            onClick={() => request(k)}
+            onClick={() => {
+              takeControl();
+              request(k);
+            }}
             aria-current={highlighted === k ? "step" : undefined}
             className={`shrink-0 rounded-full px-2 py-1.5 text-[13px] font-semibold transition-colors min-[1440px]:px-2.5 min-[1440px]:text-sm ${
               highlighted === k ? "bg-flame text-white" : "text-ink hover:bg-sand"

@@ -70,6 +70,10 @@ Le webhook `/api/payments/webhook` est un squelette : vérifier la signature et 
   les contours des pays viennent de Natural Earth (domaine public), générés par `scripts/generate-world.mjs`.
   On change d'escale avec le billet « Décoller pour… » et le bouton retour, les flèches du clavier, un glissement du
   doigt sur mobile ou la barre des pays (grand écran) ; le défilement vertical fait simplement descendre la page.
+  Si le visiteur regarde le globe sans y toucher, l'avion fait tout seul le premier vol (vers le Ghana), puis une bulle
+  et un doigt animé l'invitent à toucher le billet. Le navigateur s'en souvient (clé `wv-globe-guide` du stockage
+  local) : la démonstration n'a lieu qu'une fois, et l'invitation disparaît dès que le visiteur a piloté lui-même.
+  L'icône de la main vient de Phosphor Icons (licence MIT).
 - **Photos d'illustration** : celles de `public/destinations` viennent d'Unsplash (licence Unsplash : usage commercial
   libre, sans autorisation). Les auteurs sont crédités sur la fiche qui les utilise encore (Ada).
 
