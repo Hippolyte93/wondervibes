@@ -61,10 +61,10 @@ export default async function Home() {
   const upcoming = await getUpcomingTrips();
   // Déjà triés par date de départ : on garde les 3 prochains (les voyages sans date passent en dernier).
   const nextTrips = upcoming.slice(0, 3);
-  const departures = Object.fromEntries(upcoming.map((t) => [t.slug, departureSummary(t)]));
+  const heroTrips = upcoming.map((t) => ({ slug: t.slug, title: t.title, country: t.country, price: t.price, next: departureSummary(t) }));
   return (
     <>
-      <JourneyHero departures={departures} />
+      <JourneyHero trips={heroTrips} />
 
       <section className="mx-auto max-w-6xl px-5 pt-24" aria-labelledby="departs">
         <div className="flex flex-wrap items-end justify-between gap-4">

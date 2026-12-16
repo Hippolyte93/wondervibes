@@ -2,12 +2,13 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line } from "@react-three/drei";
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type ComponentRef, type RefObject } from "react";
 import * as THREE from "three";
-import { AFRICA_OUTLINE, MADAGASCAR_OUTLINE } from "./africa";
 import { journeyState } from "./journey";
+import { COUNTRY_SHAPES, LAND } from "./world";
 
-export type GlobeStop = { lat: number; lon: number };
+/** Une escale : sa position et, si c'est un pays du globe, la clé de son contour dans world.ts. */
+export type GlobeStop = { lat: number; lon: number; shape?: string };
 
 const R = 1;
 const FLAME = "#f25a06";
@@ -69,34 +70,93 @@ function Atmosphere() {
   );
 }
 
-function LandDots() {
-  const { geometry, texture } = useMemo(() => {
+/** Contours des pays des escales, avec leur cadre (pour écarter vite les points qui n'y sont pas). */
+const SHAPES = Object.values(COUNTRY_SHAPES).map(({ outline }) => {
+  const lats = outline.flat().map(([lat]) => lat);
+  const lons = outline.flat().map(([, lon]) => lon);
+  return { outline, box: [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)] as const };
+});
+const inStopCountry = (lat: number, lon: number) =>
+  SHAPES.some(({ outline, box }) => lat >= box[0] && lat <= box[1] && lon >= box[2] && lon <= box[3] && outline.some((ring) => pointInPolygon(lat, lon, ring)));
+
+function dotTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 32;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(16, 16, 14, 0, Math.PI * 2);
+  ctx.fill();
+  return new THREE.CanvasTexture(c);
+}
+
+/** Les terres du monde en pointillés (grille de world.ts), sauf les pays des escales, dessinés à part. */
+function LandDots({ texture }: { texture: THREE.Texture }) {
+  const geometry = useMemo(() => {
+    const bytes = Uint8Array.from(atob(LAND.bits), (ch) => ch.charCodeAt(0));
     const pts: number[] = [];
-    const step = 1.1;
-    for (let lat = -36; lat <= 38; lat += step) {
-      const lonStep = step / Math.max(Math.cos(THREE.MathUtils.degToRad(lat)), 0.3);
-      for (let lon = -19; lon <= 52; lon += lonStep) {
-        if (pointInPolygon(lat, lon, AFRICA_OUTLINE) || pointInPolygon(lat, lon, MADAGASCAR_OUTLINE)) {
-          const v = toVec3(lat, lon, R * 1.003);
-          pts.push(v.x, v.y, v.z);
-        }
+    let bit = 0;
+    for (let lat = LAND.latMin; lat <= LAND.latMax + 1e-9; lat += LAND.step) {
+      const n = Math.floor(360 / (LAND.step / Math.max(Math.cos((lat * Math.PI) / 180), 0.3)));
+      for (let c = 0; c < n; c++, bit++) {
+        if (!(bytes[bit >> 3] & (1 << (bit & 7)))) continue;
+        const lon = -180 + ((c + 0.5) * 360) / n;
+        if (inStopCountry(lat, lon)) continue;
+        const v = toVec3(lat, lon, R * 1.003);
+        pts.push(v.x, v.y, v.z);
       }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    const c = document.createElement("canvas");
-    c.width = c.height = 32;
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.arc(16, 16, 14, 0, Math.PI * 2);
-    ctx.fill();
-    return { geometry: g, texture: new THREE.CanvasTexture(c) };
+    return g;
   }, []);
   return (
     <points geometry={geometry}>
       <pointsMaterial map={texture} alphaTest={0.5} color="#fdf7e7" size={0.014} sizeAttenuation />
     </points>
+  );
+}
+
+/** Un pays d'escale : points serrés et contour jaunes, qui s'allument quand l'avion s'y pose. */
+function CountryShape({ shape, index, activeRef, texture }: { shape: string; index: number; activeRef: RefObject<number>; texture: THREE.Texture }) {
+  const { outline, dots } = COUNTRY_SHAPES[shape];
+  const geometry = useMemo(() => {
+    const pts: number[] = [];
+    for (let k = 0; k < dots.length; k += 2) {
+      const v = toVec3(dots[k], dots[k + 1], R * 1.004);
+      pts.push(v.x, v.y, v.z);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    return g;
+  }, [dots]);
+  const rings = useMemo(() => outline.map((ring) => ring.map(([lat, lon]) => toVec3(lat, lon, R * 1.005))), [outline]);
+  const material = useRef<THREE.PointsMaterial>(null);
+  const lines = useRef<(ComponentRef<typeof Line> | null)[]>([]);
+  const level = useRef(0);
+  useFrame(() => {
+    const target = activeRef.current === index ? 1 : 0;
+    level.current += (target - level.current) * 0.08;
+    const l = level.current;
+    if (material.current) {
+      material.current.opacity = 0.75 + 0.25 * l;
+      material.current.size = 0.012 + 0.006 * l;
+    }
+    for (const line of lines.current) {
+      if (!line) continue;
+      line.material.opacity = 0.5 + 0.5 * l;
+      line.material.linewidth = 1.1 + 1.5 * l;
+    }
+  });
+  return (
+    <group>
+      <points geometry={geometry}>
+        <pointsMaterial ref={material} map={texture} alphaTest={0.3} color={SUN} size={0.012} sizeAttenuation transparent opacity={0.75} />
+      </points>
+      {rings.map((pts, k) => (
+        <Line key={k} ref={(el) => void (lines.current[k] = el)} points={pts} color={SUN} lineWidth={1.1} transparent opacity={0.5} />
+      ))}
+    </group>
   );
 }
 
@@ -128,7 +188,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 
 /** Petits nuages qui tournent lentement autour du globe ; la caméra les traverse pendant les vols. */
-function Clouds() {
+function Clouds({ avoid }: { avoid: THREE.Vector3[] }) {
   const group = useRef<THREE.Group>(null);
   const puffs = useMemo(() => {
     const rand = (n: number) => {
@@ -136,17 +196,17 @@ function Clouds() {
       return x - Math.floor(x);
     };
     const out = [];
-    for (let k = 0; out.length < 12 && k < 200; k++) {
+    for (let k = 0; out.length < 16 && k < 400; k++) {
       const lat = -45 + rand(k + 1) * 90;
-      const lon = -35 + rand(k + 7) * 100;
-      // pas de nuage au-dessus des escales d'Afrique de l'Ouest ni de Cape Town
-      if ((lat > -2 && lat < 14 && lon > -12 && lon < 10) || (lat < -28 && lat > -40 && lon > 12 && lon < 26)) continue;
+      const lon = -35 + rand(k + 7) * 150;
       const pos = toVec3(lat, lon, R * (1.07 + rand(k + 3) * 0.06));
+      // pas de nuage juste au-dessus d'une escale
+      if (avoid.some((v) => v.angleTo(pos) < 0.16)) continue;
       const quaternion = new THREE.Quaternion().setFromUnitVectors(UP, pos.clone().normalize());
       out.push({ pos, quaternion, scale: 0.018 + rand(k + 11) * 0.02 });
     }
     return out;
-  }, []);
+  }, [avoid]);
   useFrame((_, delta) => {
     if (group.current) group.current.rotation.y += delta * 0.012;
   });
@@ -252,6 +312,7 @@ const TRAIL = 48;
 
 function Scene({ stops, progressRef, activeRef }: { stops: GlobeStop[]; progressRef: RefObject<number>; activeRef: RefObject<number> }) {
   const vecs = useMemo(() => stops.map((s) => toVec3(s.lat, s.lon)), [stops]);
+  const texture = useMemo(() => dotTexture(), []);
   const arcs = useMemo(
     () => vecs.slice(0, -1).map((a, k) => Array.from({ length: 65 }, (_, n) => arcPoint(a, vecs[k + 1], n / 64))),
     [vecs],
@@ -337,7 +398,7 @@ function Scene({ stops, progressRef, activeRef }: { stops: GlobeStop[]; progress
     }
 
     // Caméra : vue orbitale aux escales, poursuite derrière l'avion pendant le vol.
-    // Les petits sauts restent en vue large ; le long vol vers Cape Town passe en caméra de poursuite.
+    // Les petits sauts restent en vue large ; les longs vols (Dubaï, Thaïlande…) passent en caméra de poursuite.
     const fly = Math.pow(flying, 0.8) * (0.3 + 0.55 * THREE.MathUtils.clamp(angle / 0.5, 0, 1));
     v.orbit.copy(v.up).multiplyScalar(3.0 + angle * 1.6 * flying);
     v.orbit.y -= 0.5;
@@ -377,16 +438,15 @@ function Scene({ stops, progressRef, activeRef }: { stops: GlobeStop[]; progress
       </mesh>
       <Atmosphere />
       <Graticule />
-      <Line points={AFRICA_OUTLINE.map(([lat, lon]) => toVec3(lat, lon, R * 1.004))} color={SUN} lineWidth={1.6} />
-      <Line points={MADAGASCAR_OUTLINE.map(([lat, lon]) => toVec3(lat, lon, R * 1.004))} color={SUN} lineWidth={1.6} />
-      <LandDots />
+      <LandDots texture={texture} />
+      {stops.map((s, k) => s.shape && <CountryShape key={s.shape} shape={s.shape} index={k} activeRef={activeRef} texture={texture} />)}
       {arcs.map((pts, k) => (
         <Line key={k} points={pts} color={FLAME} lineWidth={2} dashed dashSize={0.025} gapSize={0.018} transparent opacity={0.75} />
       ))}
       {vecs.map((p, k) => (
         <Marker key={k} position={p} index={k} activeRef={activeRef} home={k === 0} />
       ))}
-      <Clouds />
+      <Clouds avoid={vecs} />
       <instancedMesh ref={trailRef} args={[undefined, undefined, TRAIL]} frustumCulled={false}>
         <sphereGeometry args={[1, 8, 8]} />
         <meshBasicMaterial color="#ffffff" transparent opacity={0.85} />

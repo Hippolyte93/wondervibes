@@ -3,33 +3,77 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { departure, getTrip, journeyOrder, nightsLabel, type DepartureSummary, type Trip } from "@/lib/trips";
+import { departure, type DepartureSummary } from "@/lib/trips";
 import { formatFcfa } from "@/lib/site";
-import { TripTag } from "@/components/TripCard";
 import { journeyState } from "./journey";
 import { DestinationCollage } from "./DestinationCollage";
-import { heroAmbiance, heroCover } from "./heroPhotos";
+import { countries, countryOf, type Country } from "./countries";
+import type { GlobeStop } from "./Globe";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const Globe = dynamic(() => import("./Globe"), { ssr: false });
 
-const journeyTrips = journeyOrder.map((slug) => getTrip(slug)!) as Trip[];
-const stops = [departure.coords, ...journeyTrips.map((t) => t.coords)];
+const stops: GlobeStop[] = [departure.coords, ...countries.map((c) => ({ ...c.coords, shape: c.id }))];
 
-/** Prochain départ de chaque voyage (par slug), calculé côté serveur. */
-type Departures = Record<string, DepartureSummary | null>;
+/** Voyage du catalogue tel que le globe l'affiche (calculé côté serveur). */
+export type HeroTrip = { slug: string; title: string; country: string; price: number; next: DepartureSummary | null };
 
-function DateLine({ d }: { d: DepartureSummary | null | undefined }) {
-  if (!d) return <>Nouvelles dates bientôt</>;
+/** Voyages rangés par pays du globe, dans l'ordre des départs. */
+function useTripsByCountry(trips: HeroTrip[]) {
+  return useMemo(() => {
+    const out: Record<string, HeroTrip[]> = {};
+    for (const t of trips) {
+      const c = countryOf(t.country);
+      if (c) (out[c.id] ??= []).push(t);
+    }
+    return out;
+  }, [trips]);
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/** Les voyages prévus dans le pays, ou l'invitation au sur-mesure s'il n'y en a pas. */
+function CountryTrips({ trips, max = 3 }: { trips: HeroTrip[]; max?: number }) {
+  if (!trips.length) {
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <p className="text-ink/80">Pas encore de départ en groupe : on organise ce voyage pour vous.</p>
+        <Link href="/sur-mesure" className="rounded-full bg-sky px-5 py-2.5 font-semibold text-white hover:bg-sky-deep">
+          Personnaliser mon voyage
+        </Link>
+      </div>
+    );
+  }
   return (
     <>
-      {d.label}
-      {d.others > 0 && ` (+ ${d.others} ${d.others > 1 ? "autres dates" : "autre date"})`}
+      <ul className="mt-4 divide-y divide-ink/10 border-y border-ink/10">
+        {trips.slice(0, max).map((t, k) => (
+          <li key={t.slug} className={k >= 2 ? "hidden sm:block" : undefined}>
+            <Link href={`/voyages/${t.slug}`} className="group flex items-center justify-between gap-3 py-2.5">
+              <span className="min-w-0">
+                <span className="block font-bold leading-tight group-hover:text-sky">{t.title}</span>
+                <span className="block text-sm text-ink/70">{t.next ? t.next.label : "Nouvelles dates bientôt"}</span>
+              </span>
+              <span className="price-badge shrink-0 px-3 py-1 font-display font-extrabold">{formatFcfa(t.next?.price ?? t.price)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {/* Sur mobile, deux voyages au plus : le lien compte les autres. */}
+      {trips.length > Math.min(max, 2) && (
+        <Link
+          href="/voyages"
+          className={`mt-3 inline-block font-semibold text-sky underline underline-offset-4 hover:text-sky-deep ${trips.length > max ? "" : "sm:hidden"}`}
+        >
+          <span className="sm:hidden">{plural(trips.length - Math.min(max, 2), "autre voyage", "autres voyages")}</span>
+          <span className="hidden sm:inline">{plural(trips.length - max, "autre voyage", "autres voyages")}</span>
+        </Link>
+      )}
     </>
   );
 }
@@ -60,8 +104,7 @@ function Intro({ compact = false }: { compact?: boolean }) {
         Vous faites la valise. On s&apos;occupe du reste.
       </h1>
       <p className={`mt-5 max-w-md text-lg text-ink/80 ${compact ? "" : "hidden sm:block"}`}>
-        Week-ends et séjours en groupe au Ghana, en Côte d&apos;Ivoire et jusqu&apos;à Cape Town : transport,
-        hôtel, activités et assistance compris.
+        Du Ghana à la Thaïlande, en groupe ou sur mesure : transport, hôtel, activités et assistance compris.
       </p>
       <div className="mt-7 flex flex-wrap gap-3">
         <Link href="/voyages" className="rounded-full bg-sky px-6 py-3 font-semibold text-white hover:bg-sky-deep">
@@ -75,30 +118,32 @@ function Intro({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function StopPanel({ trip, d }: { trip: Trip; d: DepartureSummary | null | undefined }) {
+function CountryPanel({ country, trips }: { country: Country; trips: HeroTrip[] }) {
   return (
     <div>
-      <TripTag />
-      <h2 className="-mt-1 text-4xl font-extrabold uppercase md:text-5xl">{trip.title}</h2>
-      <p className="mt-2 text-lg font-semibold">
-        <DateLine d={d} />, {trip.country}{d && `, ${nightsLabel(d.nights)}`}
-      </p>
-      <p className="mt-3 hidden max-w-md text-ink/80 sm:block">{trip.pitch}</p>
-      <div className="mt-4 flex flex-wrap items-center gap-4">
-        <p className="price-badge px-4 py-2 font-display text-xl font-extrabold">{formatFcfa(d?.price ?? trip.price)}</p>
-        <Link href={`/voyages/${trip.slug}`} className="font-semibold text-sky underline underline-offset-4 hover:text-sky-deep">
-          Découvrir le voyage
-        </Link>
-      </div>
+      <p className="font-script text-2xl text-ink">{trips.length ? plural(trips.length, "voyage prévu", "voyages prévus") : "Sur mesure"}</p>
+      <h2 className="-mt-1 text-4xl font-extrabold uppercase md:text-5xl">{country.name}</h2>
+      <p className="mt-1 text-lg font-semibold">{country.places}</p>
+      <p className="mt-3 hidden max-w-md text-ink/80 sm:block">{country.pitch}</p>
+      <CountryTrips trips={trips} />
     </div>
   );
 }
 
-function Journey3D({ departures }: { departures: Departures }) {
+function Journey3D({ trips }: { trips: HeroTrip[] }) {
+  const byCountry = useTripsByCountry(trips);
   const sectionRef = useRef<HTMLElement>(null);
   const progressRef = useRef(0);
   const activeRef = useRef(0);
   const [active, setActive] = useState(0);
+  const navRef = useRef<HTMLElement>(null);
+
+  // Garde l'escale en cours visible dans la barre (elle défile quand les pays ne tiennent pas tous).
+  useEffect(() => {
+    const nav = navRef.current;
+    const pill = nav?.children[active] as HTMLElement | undefined;
+    if (nav && pill) nav.scrollTo({ left: pill.offsetLeft - (nav.clientWidth - pill.offsetWidth) / 2, behavior: "smooth" });
+  }, [active]);
   const [resting, setResting] = useState(true);
   const restingRef = useRef(true);
 
@@ -142,27 +187,27 @@ function Journey3D({ departures }: { departures: Departures }) {
   };
 
   return (
-    <section ref={sectionRef} aria-label="Le parcours WonderVibes" style={{ height: `${stops.length * 100}vh` }} className="relative">
+    <section ref={sectionRef} aria-label="Le parcours WonderVibes" style={{ height: `${stops.length * 80}vh` }} className="relative">
       <div className="journey-sky sticky top-0 h-svh overflow-hidden bg-[linear-gradient(180deg,#bfe0fb_0%,#e6f1f7_25%,#fdf7e7_50%,#fde3b8_75%,#f9c58a_100%)] bg-[length:100%_300%]">
         <div className="absolute inset-0">
           <Globe stops={stops} progressRef={progressRef} activeRef={activeRef} />
         </div>
-        {/* Photos de la destination : à droite sur grand écran, en haut sur mobile ; masquées pendant le vol. */}
-        <div className="absolute inset-x-5 top-24 h-[34vh] md:inset-x-auto md:right-[4%] md:top-1/2 md:h-[70vh] md:w-[50%] md:-translate-y-[46%]">
-          {journeyTrips.map((trip, k) => (
-            <div key={trip.slug} className="hidden md:block">
-              <DestinationCollage photos={heroAmbiance[trip.slug] ?? trip.ambiance} visible={active === k + 1 && resting} />
+        {/* Photos du pays : à droite sur grand écran, en haut sur mobile ; masquées pendant le vol. */}
+        <div className="absolute inset-x-5 top-24 h-[34vh] md:inset-x-auto md:right-[4%] md:top-1/2 md:h-[70vh] md:w-[46%] md:-translate-y-[48%]">
+          {countries.map((c, k) => (
+            <div key={c.id} className="hidden md:block">
+              <DestinationCollage photos={c.photos} visible={active === k + 1 && resting} />
             </div>
           ))}
-          {journeyTrips.map((trip, k) => (
-            <div key={trip.slug} className="md:hidden">
-              <DestinationCollage photos={heroAmbiance[trip.slug] ?? trip.ambiance} visible={active === k + 1 && resting} compact />
+          {countries.map((c, k) => (
+            <div key={c.id} className="md:hidden">
+              <DestinationCollage photos={c.photos} visible={active === k + 1 && resting} compact />
             </div>
           ))}
         </div>
         <div className="pointer-events-none relative mx-auto flex h-full max-w-6xl items-end px-4 pb-24 pt-20 md:items-center md:px-5 md:pb-0">
           <div className="relative min-h-[15rem] w-full md:min-h-[26rem] md:w-[42%]">
-            {[null, ...journeyTrips].map((trip, k) => (
+            {[null, ...countries].map((country, k) => (
               <div
                 key={k}
                 aria-hidden={active !== k}
@@ -171,24 +216,25 @@ function Journey3D({ departures }: { departures: Departures }) {
                   active === k ? "pointer-events-auto translate-y-0 opacity-100" : k < active ? "-translate-y-8 opacity-0" : "translate-y-8 opacity-0"
                 }`}
               >
-                <div className={trip ? "torn-photo w-full bg-cream/95 p-5 shadow-xl shadow-ink/10 md:p-8" : "w-full rounded-3xl bg-cream/85 p-6 shadow-xl shadow-ink/10 backdrop-blur md:p-9"}>
-                  {trip ? <StopPanel trip={trip} d={departures[trip.slug]} /> : <Intro />}
+                <div className={country ? "torn-photo w-full bg-cream/95 p-5 shadow-xl shadow-ink/10 md:p-8" : "w-full rounded-3xl bg-cream/85 p-6 shadow-xl shadow-ink/10 backdrop-blur md:p-9"}>
+                  {country ? <CountryPanel country={country} trips={byCountry[country.id] ?? []} /> : <Intro />}
                 </div>
               </div>
             ))}
           </div>
         </div>
         <nav
+          ref={navRef}
           aria-label="Escales"
-          className="absolute inset-x-3 bottom-5 mx-auto flex max-w-max gap-1 overflow-x-auto rounded-full bg-white/90 p-1.5 shadow-lg shadow-ink/10 backdrop-blur md:bottom-8"
+          className="no-scrollbar absolute inset-x-3 bottom-5 mx-auto flex w-max max-w-[calc(100%-1.5rem)] gap-0.5 overflow-x-auto rounded-full bg-white/90 p-1.5 shadow-lg shadow-ink/10 backdrop-blur md:bottom-8 md:max-w-[calc(100vw-30rem)]"
         >
-          {["Lomé", ...journeyTrips.map((t) => t.title.split(" × ")[0])].map((label, k) => (
+          {["Lomé", ...countries.map((c) => c.name)].map((label, k) => (
             <button
               key={label}
               type="button"
               onClick={() => goTo(k)}
               aria-current={active === k ? "step" : undefined}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+              className={`shrink-0 rounded-full px-2.5 py-1.5 text-sm font-semibold transition-colors ${
                 active === k ? "bg-flame text-white" : "text-ink hover:bg-sand"
               }`}
             >
@@ -205,7 +251,8 @@ function Journey3D({ departures }: { departures: Departures }) {
 }
 
 /** Version légère pour mobile, mouvement réduit ou navigateurs sans WebGL. */
-function JourneyLite({ departures }: { departures: Departures }) {
+function JourneyLite({ trips }: { trips: HeroTrip[] }) {
+  const byCountry = useTripsByCountry(trips);
   const listRef = useRef<HTMLOListElement>(null);
   const planeRef = useRef<HTMLDivElement>(null);
 
@@ -230,17 +277,19 @@ function JourneyLite({ departures }: { departures: Departures }) {
             <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
           </svg>
         </div>
-        {journeyTrips.map((trip) => (
-          <li key={trip.slug} className="relative">
+        {countries.map((c) => (
+          <li key={c.id} className="relative">
             <span aria-hidden="true" className="absolute -left-[39px] top-2 h-3.5 w-3.5 rounded-full border-2 border-cream bg-sun" />
-            <Link href={`/voyages/${trip.slug}`} className="block">
-              <div className="torn-photo relative aspect-[33/16] overflow-hidden">
-                <Image src={heroCover[trip.slug] ?? trip.cover} alt="" fill sizes="100vw" className="object-cover" />
-              </div>
-              <p className="mt-3 font-semibold"><DateLine d={departures[trip.slug]} /></p>
-              <h2 className="text-3xl font-extrabold uppercase">{trip.title}</h2>
-              <p className="price-badge mt-3 inline-block px-3 py-1 font-display font-extrabold">{formatFcfa(departures[trip.slug]?.price ?? trip.price)}</p>
-            </Link>
+            <div className="torn-photo grid aspect-[33/16] grid-cols-3 gap-1 overflow-hidden bg-cream">
+              {c.photos.slice(0, 3).map((p) => (
+                <div key={p.src} className="relative">
+                  <Image src={p.src} alt={p.alt} fill sizes="34vw" className="object-cover" />
+                </div>
+              ))}
+            </div>
+            <h2 className="mt-3 text-3xl font-extrabold uppercase">{c.name}</h2>
+            <p className="font-semibold">{c.places}</p>
+            <CountryTrips trips={byCountry[c.id] ?? []} max={2} />
           </li>
         ))}
       </ol>
@@ -248,7 +297,7 @@ function JourneyLite({ departures }: { departures: Departures }) {
   );
 }
 
-export function JourneyHero({ departures }: { departures: Departures }) {
+export function JourneyHero({ trips }: { trips: HeroTrip[] }) {
   const mode = useSyncExternalStore(
     () => () => {},
     () => (canUse3D() ? "3d" : "lite"),
@@ -257,5 +306,5 @@ export function JourneyHero({ departures }: { departures: Departures }) {
   useEffect(() => {
     ScrollTrigger.refresh();
   }, [mode]);
-  return mode === "3d" ? <Journey3D departures={departures} /> : <JourneyLite departures={departures} />;
+  return mode === "3d" ? <Journey3D trips={trips} /> : <JourneyLite trips={trips} />;
 }

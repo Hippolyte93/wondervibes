@@ -76,3 +76,11 @@ h3 {
     animation: none;
   }
 }
+
+/* Barre qui défile sans afficher de barre de défilement (escales du globe). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

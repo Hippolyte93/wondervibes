@@ -232,16 +232,6 @@ export function getTrip(slug: string) {
   return trips.find((t) => t.slug === slug);
 }
 
-/** Ordre du parcours sur le globe : petits sauts depuis Lomé, puis le grand vol vers Cape Town. */
-export const journeyOrder = [
-  "ada-treasure-island",
-  "safari-valley",
-  "accra-akosombo",
-  "axim",
-  "abidjan-assinie",
-  "cape-town",
-];
-
 const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { ...opts, timeZone: "UTC" });
 
