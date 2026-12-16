@@ -324,7 +324,7 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
           </div>
         ))}
       </div>
-      <div className="pointer-events-none relative mx-auto flex h-full max-w-6xl items-end px-4 pb-[6.25rem] pt-20 md:items-center md:px-5 md:pb-40">
+      <div className="pointer-events-none relative mx-auto flex h-full max-w-6xl items-end px-4 pb-[6.75rem] pt-20 md:items-center md:px-5 md:pb-40">
         <div className="relative min-h-[15rem] w-full md:min-h-[26rem] md:w-[42%]">
           {[null, ...countries].map((country, k) => (
             <div

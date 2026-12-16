@@ -43,15 +43,16 @@ export function BoardingPass({
         onClick={onClick}
         data-flying={flying || undefined}
         aria-label={flying ? `En vol vers ${destination}. Escale suivante` : `${label} ${destination}`}
-        className="boarding-pass group relative flex h-16 w-full items-stretch text-left transition-transform duration-150 active:scale-[0.97] focus-visible:outline-none"
+        className="boarding-pass group relative flex min-h-16 w-full items-stretch text-left transition-transform duration-150 active:scale-[0.97] focus-visible:outline-none"
       >
-        <span className="relative flex min-w-0 flex-1 flex-col justify-center bg-flame pl-5 pr-3 text-white">
+        {/* Les noms longs (Côte d'Ivoire, Afrique du Sud) passent sur deux lignes sur mobile : le billet s'allonge. */}
+        <span className="relative flex min-w-0 flex-1 flex-col justify-center bg-flame pb-4 pl-5 pr-3 pt-2 text-white">
           <span className="text-[13px] font-semibold leading-tight text-white/85">{label}</span>
           <span className="font-display text-lg font-extrabold uppercase leading-[1.1] text-balance md:text-xl">{destination}</span>
           {/* La route du vol : un petit avion avance sur les pointillés. */}
           <span
             aria-hidden="true"
-            className="absolute inset-x-5 bottom-2 border-t border-dashed border-white/60 opacity-0 transition-opacity duration-300 group-data-[flying]:opacity-100"
+            className="absolute inset-x-5 bottom-2.5 border-t border-dashed border-white/60 opacity-0 transition-opacity duration-300 group-data-[flying]:opacity-100"
           >
             <PlaneIcon className="pass-route-plane absolute -top-[7px] h-3.5 w-3.5 rotate-90 text-sun" />
           </span>
