@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -152,26 +153,10 @@ function CountryPanel({ country, trips }: { country: Country; trips: HeroTrip[] 
 type JourneyView = { stop: number; leg: { from: number; to: number } | null; target: number };
 
 /**
- * Guide du globe, gardé d'une visite à l'autre dans le navigateur :
- * « auto » = le vol de démonstration a eu lieu, « done » = le visiteur a déjà fait décoller l'avion lui-même.
+ * Guide du globe, à chaque arrivée sur l'accueil : « » = vol de démonstration à venir,
+ * « auto » = la démonstration a eu lieu (la bulle invite à continuer), « done » = le visiteur pilote lui-même.
  */
 type Guide = "" | "auto" | "done";
-const GUIDE_KEY = "wv-globe-guide";
-function readGuide(): Guide {
-  try {
-    const value = localStorage.getItem(GUIDE_KEY);
-    return value === "auto" || value === "done" ? value : "";
-  } catch {
-    return "";
-  }
-}
-function saveGuide(value: Guide) {
-  try {
-    localStorage.setItem(GUIDE_KEY, value);
-  } catch {
-    // stockage indisponible (navigation privée) : le guide reviendra à la prochaine visite
-  }
-}
 /** Délai entre l'apparition du globe et le vol de démonstration, si le visiteur ne touche à rien (en millisecondes). */
 const DEMO_DELAY = 1000;
 
@@ -188,8 +173,7 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
   const engine = useRef({ stop: 0, target: 0, flying: false, pace: 1, tween: null as gsap.core.Tween | null });
   const [view, setView] = useState<JourneyView>({ stop: 0, leg: null, target: 0 });
   const [hasFlown, setHasFlown] = useState(false);
-  const [guide, setGuide] = useState<Guide>(readGuide);
-  const [demoNow, setDemoNow] = useState(false); // le vol de démonstration a eu lieu pendant cette visite
+  const [guide, setGuide] = useState<Guide>("");
   const [touch] = useState(() => window.matchMedia("(hover: none)").matches);
   const [globeReady, setGlobeReady] = useState(false);
   const onGlobeReady = useCallback(() => setGlobeReady(true), []);
@@ -245,10 +229,7 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
     [launch],
   );
   /** Le visiteur pilote lui-même : plus de démonstration ni d'invitation à toucher le billet. */
-  const takeControl = useCallback(() => {
-    setGuide("done");
-    saveGuide("done");
-  }, []);
+  const takeControl = useCallback(() => setGuide("done"), []);
   const next = useCallback(() => {
     const e = engine.current;
     const base = e.flying ? e.target : e.stop;
@@ -263,9 +244,9 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
     request(base - 1);
   }, [request, takeControl]);
 
-  // Vol de démonstration : une seconde après l'apparition du globe (dans la foulée de l'entrée en piqué),
-  // l'avion part tout seul vers la première escale, puis une bulle invite à continuer.
-  // Une seule fois (le navigateur s'en souvient), et seulement si le globe est à l'écran.
+  // Vol de démonstration, à chaque arrivée sur l'accueil : une seconde après l'apparition du globe (dans la foulée
+  // de l'entrée en piqué), l'avion part tout seul vers la première escale, puis une bulle invite à continuer.
+  // Seulement si le globe est à l'écran, et pas si le visiteur a déjà pris les commandes.
   useEffect(() => {
     if (guide !== "" || !globeReady) return;
     const section = sectionRef.current;
@@ -279,9 +260,7 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
       timer = window.setTimeout(() => {
         const e = engine.current;
         if (e.flying || e.stop !== 0) return;
-        saveGuide("auto");
         setGuide("auto");
-        setDemoNow(true);
         e.pace = 1.45;
         request(1);
       }, wait);
@@ -345,13 +324,10 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
     }
   };
 
-  // Invitation à toucher le billet, tant que le visiteur ne l'a pas fait lui-même (après la démonstration).
-  const action = touch ? "Touchez le billet" : "Cliquez sur le billet";
+  // Après la démonstration, invitation à toucher le billet, jusqu'à ce que le visiteur le fasse.
   const hint =
     guide === "auto" && !view.leg
-      ? demoNow
-        ? { text: `À vous ! ${action} pour continuer`, delay: 0.6 }
-        : { text: `${action} pour décoller`, delay: 2.4 }
+      ? { text: `À vous ! ${touch ? "Touchez le billet" : "Cliquez sur le billet"} pour continuer`, delay: 0.6 }
       : null;
 
   const shown = view.leg ? -1 : view.stop; // panneau et photos affichés (aucun pendant le vol)
@@ -546,5 +522,8 @@ export function JourneyHero({ trips }: { trips: HeroTrip[] }) {
   useEffect(() => {
     ScrollTrigger.refresh();
   }, [mode]);
-  return mode === "3d" ? <Journey3D trips={trips} /> : <JourneyLite trips={trips} />;
+  // Arriver sur l'accueil par un lien (menu, logo) relance le globe depuis Lomé, avec le vol de démonstration ;
+  // le bouton retour du navigateur retrouve le globe là où on l'avait laissé.
+  const { bfcacheId } = useRouter();
+  return mode === "3d" ? <Journey3D key={bfcacheId} trips={trips} /> : <JourneyLite trips={trips} />;
 }
