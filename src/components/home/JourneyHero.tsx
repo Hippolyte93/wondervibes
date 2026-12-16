@@ -3,22 +3,40 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { departure, type DepartureSummary } from "@/lib/trips";
 import { formatFcfa } from "@/lib/site";
-import { journeyState } from "./journey";
 import { DestinationCollage } from "./DestinationCollage";
 import { countries, countryOf, type Country } from "./countries";
-import type { GlobeStop } from "./Globe";
+import { BoardingPass, PrevStopButton } from "./BoardingPass";
+import type { Flight, GlobeStop } from "./Globe";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const Globe = dynamic(() => import("./Globe"), { ssr: false });
 
 const stops: GlobeStop[] = [departure.coords, ...countries.map((c) => ({ ...c.coords, shape: c.id }))];
+const names = [departure.name, ...countries.map((c) => c.name)];
+const LAST = stops.length - 1;
+
+/** Angle (en radians) entre deux escales vues du centre de la Terre. */
+function arcAngle(a: GlobeStop, b: GlobeStop) {
+  const rad = Math.PI / 180;
+  const cos = Math.sin(a.lat * rad) * Math.sin(b.lat * rad) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos((b.lon - a.lon) * rad);
+  return Math.acos(Math.min(1, Math.max(-1, cos)));
+}
+
+/** Distance à vol d'oiseau entre deux escales, en kilomètres. */
+const kmBetween = (a: number, b: number) => arcAngle(stops[a], stops[b]) * 6371;
+
+/** Distance arrondie, pour le billet (« 520 km », « 5 950 km »). */
+function distanceLabel(km: number) {
+  const step = km < 1000 ? 10 : 50;
+  return `${(Math.round(km / step) * step).toLocaleString("fr-FR")} km`;
+}
 
 /** Voyage du catalogue tel que le globe l'affiche (calculé côté serveur). */
 export type HeroTrip = { slug: string; title: string; country: string; price: number; next: DepartureSummary | null };
@@ -100,13 +118,13 @@ function Intro({ compact = false }: { compact?: boolean }) {
   return (
     <div>
       <p className="font-script text-3xl text-flame">Au départ de Lomé</p>
-      <h1 className={`mt-2 font-extrabold ${compact ? "text-[2.6rem] sm:text-5xl" : "text-4xl md:text-5xl xl:text-6xl"}`}>
+      <h1 className={`mt-2 font-extrabold ${compact ? "text-[2.6rem] sm:text-5xl" : "text-4xl md:text-5xl"}`}>
         Vous faites la valise. On s&apos;occupe du reste.
       </h1>
       <p className={`mt-5 max-w-md text-lg text-ink/80 ${compact ? "" : "hidden sm:block"}`}>
         Du Ghana à la Thaïlande, en groupe ou sur mesure : transport, hôtel, activités et assistance compris.
       </p>
-      <div className="mt-7 flex flex-wrap gap-3">
+      <div className="mt-6 flex flex-wrap gap-3">
         <Link href="/voyages" className="rounded-full bg-sky px-6 py-3 font-semibold text-white hover:bg-sky-deep">
           Voir les prochains voyages
         </Link>
@@ -130,122 +148,248 @@ function CountryPanel({ country, trips }: { country: Country; trips: HeroTrip[] 
   );
 }
 
+/** Où en est le voyage : escale où l'avion est posé, vol en cours, destination demandée. */
+type JourneyView = { stop: number; leg: { from: number; to: number } | null; target: number };
+
 function Journey3D({ trips }: { trips: HeroTrip[] }) {
   const byCountry = useTripsByCountry(trips);
   const sectionRef = useRef<HTMLElement>(null);
-  const progressRef = useRef(0);
-  const activeRef = useRef(0);
-  const [active, setActive] = useState(0);
+  const skyRef = useRef<HTMLDivElement>(null);
+  const passRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  // Lus par le globe à chaque image, sans re-rendu.
+  const flightRef = useRef<Flight>({ from: 0, to: 1, t: 0, landings: 0 });
+  const activeRef = useRef(0);
+  const engine = useRef({ stop: 0, target: 0, flying: false, tween: null as gsap.core.Tween | null });
+  const [view, setView] = useState<JourneyView>({ stop: 0, leg: null, target: 0 });
+  const [hasFlown, setHasFlown] = useState(false);
+
+  /** Fait voler l'avion, en ligne droite, de l'escale actuelle vers la destination demandée. */
+  const launch = useCallback(function launch() {
+    const e = engine.current;
+    const from = e.stop;
+    const to = e.target;
+    if (from === to) {
+      e.flying = false;
+      setView({ stop: to, leg: null, target: to });
+      return;
+    }
+    e.flying = true;
+    const duration = 2 + Math.min(arcAngle(stops[from], stops[to]), 1.2) * 1.6;
+    flightRef.current = { ...flightRef.current, from, to, t: 0 };
+    setView({ stop: from, leg: { from, to }, target: to });
+    setHasFlown(true);
+    // Le ciel se réchauffe au fil du voyage.
+    gsap.to(skyRef.current, { backgroundPosition: `50% ${(to / LAST) * 100}%`, duration, ease: "sine.inOut", overwrite: true });
+    e.tween = gsap.to(flightRef.current, {
+      t: 1,
+      duration,
+      ease: "power1.inOut",
+      onUpdate() {
+        const t = flightRef.current.t;
+        activeRef.current = t < 0.5 ? from : to;
+        passRef.current?.style.setProperty("--t", t.toFixed(3));
+      },
+      onComplete() {
+        e.stop = to;
+        e.tween = null;
+        // Posé : l'avion se tourne vers l'escale suivante.
+        flightRef.current = { from: to, to: to === LAST ? 0 : to + 1, t: 0, landings: flightRef.current.landings + 1 };
+        activeRef.current = to;
+        launch();
+      },
+    });
+  }, []);
+
+  /** Change la destination ; pendant un vol, l'avion accélère puis repart vers la nouvelle destination. */
+  const request = useCallback(
+    (target: number) => {
+      const e = engine.current;
+      e.target = target;
+      if (e.flying) {
+        e.tween?.timeScale(2);
+        setView((v) => ({ ...v, target }));
+      } else launch();
+    },
+    [launch],
+  );
+  const next = useCallback(() => {
+    const e = engine.current;
+    const base = e.flying ? e.target : e.stop;
+    request(base === LAST ? 0 : base + 1);
+  }, [request]);
+  const prev = useCallback(() => {
+    const e = engine.current;
+    const base = e.flying ? e.target : e.stop;
+    if (base > 0) request(base - 1);
+  }, [request]);
+
+  useEffect(() => {
+    const e = engine.current;
+    const sky = skyRef.current;
+    return () => {
+      e.tween?.kill();
+      gsap.killTweensOf(sky);
+    };
+  }, []);
+
+  // Flèches du clavier quand le globe est à l'écran.
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft")) return;
+      const el = document.activeElement;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      const r = sectionRef.current?.getBoundingClientRect();
+      if (!r || r.top > window.innerHeight * 0.5 || r.bottom < window.innerHeight * 0.5) return;
+      ev.preventDefault();
+      if (ev.key === "ArrowRight") next();
+      else prev();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [next, prev]);
+
+  // Glisser le doigt vers la gauche ou la droite pour changer d'escale (le défilement vertical reste libre).
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const onPointerDown = (ev: React.PointerEvent) => {
+    swipe.current = ev.pointerType === "touch" ? { x: ev.clientX, y: ev.clientY } : null;
+  };
+  const onPointerUp = (ev: React.PointerEvent) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s) return;
+    const dx = ev.clientX - s.x;
+    const dy = ev.clientY - s.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) next();
+      else prev();
+    }
+  };
+
+  const shown = view.leg ? -1 : view.stop; // panneau et photos affichés (aucun pendant le vol)
+  const highlighted = view.leg ? view.target : view.stop;
+  const upcoming = view.stop === LAST ? 0 : view.stop + 1;
 
   // Garde l'escale en cours visible dans la barre (elle défile quand les pays ne tiennent pas tous).
   useEffect(() => {
     const nav = navRef.current;
-    const pill = nav?.children[active] as HTMLElement | undefined;
+    const pill = nav?.children[highlighted] as HTMLElement | undefined;
     if (nav && pill) nav.scrollTo({ left: pill.offsetLeft - (nav.clientWidth - pill.offsetWidth) / 2, behavior: "smooth" });
-  }, [active]);
-  const [resting, setResting] = useState(true);
-  const restingRef = useRef(true);
+  }, [highlighted]);
 
-  useGSAP(
-    () => {
-      const proxy = { p: 0 };
-      gsap.to(proxy, {
-        p: 1,
-        ease: "none",
-        scrollTrigger: { trigger: sectionRef.current, start: "top top", end: "bottom bottom", scrub: 1 },
-        onUpdate: () => {
-          progressRef.current = proxy.p;
-          const { active: a, t } = journeyState(proxy.p, stops.length);
-          const r = Math.sin(Math.PI * t) < 0.3;
-          if (r !== restingRef.current) {
-            restingRef.current = r;
-            setResting(r);
-          }
-          if (a !== activeRef.current) {
-            activeRef.current = a;
-            setActive(a);
-          }
-        },
-      });
-      // Le ciel se réchauffe au fil du voyage.
-      gsap.fromTo(
-        ".journey-sky",
-        { backgroundPosition: "50% 0%" },
-        { backgroundPosition: "50% 100%", ease: "none", scrollTrigger: { trigger: sectionRef.current, start: "top top", end: "bottom bottom", scrub: 1 } },
-      );
-    },
-    { scope: sectionRef },
-  );
-
-  const goTo = (index: number) => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    const range = el.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: top + (range * index) / (stops.length - 1), behavior: "smooth" });
-  };
+  // Quand la barre déborde, ses bords s'estompent du côté où il reste des pays à voir.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const update = () => {
+      nav.dataset.moreLeft = String(nav.scrollLeft > 2);
+      nav.dataset.moreRight = String(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    nav.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      nav.removeEventListener("scroll", update);
+    };
+  }, []);
 
   return (
-    <section ref={sectionRef} aria-label="Le parcours WonderVibes" style={{ height: `${stops.length * 80}vh` }} className="relative">
-      <div className="journey-sky sticky top-0 h-svh overflow-hidden bg-[linear-gradient(180deg,#bfe0fb_0%,#e6f1f7_25%,#fdf7e7_50%,#fde3b8_75%,#f9c58a_100%)] bg-[length:100%_300%]">
-        <div className="absolute inset-0">
-          <Globe stops={stops} progressRef={progressRef} activeRef={activeRef} />
-        </div>
-        {/* Photos du pays : à droite sur grand écran, en haut sur mobile ; masquées pendant le vol. */}
-        <div className="absolute inset-x-5 top-24 h-[34vh] md:inset-x-auto md:right-[4%] md:top-1/2 md:h-[70vh] md:w-[46%] md:-translate-y-[48%]">
-          {countries.map((c, k) => (
-            <div key={c.id} className="hidden md:block">
-              <DestinationCollage photos={c.photos} visible={active === k + 1 && resting} />
-            </div>
-          ))}
-          {countries.map((c, k) => (
-            <div key={c.id} className="md:hidden">
-              <DestinationCollage photos={c.photos} visible={active === k + 1 && resting} compact />
-            </div>
-          ))}
-        </div>
-        <div className="pointer-events-none relative mx-auto flex h-full max-w-6xl items-end px-4 pb-24 pt-20 md:items-center md:px-5 md:pb-0">
-          <div className="relative min-h-[15rem] w-full md:min-h-[26rem] md:w-[42%]">
-            {[null, ...countries].map((country, k) => (
-              <div
-                key={k}
-                aria-hidden={active !== k}
-                inert={active !== k}
-                className={`absolute inset-0 flex items-end transition-all duration-500 md:items-center ${
-                  active === k ? "pointer-events-auto translate-y-0 opacity-100" : k < active ? "-translate-y-8 opacity-0" : "translate-y-8 opacity-0"
-                }`}
-              >
-                <div className={country ? "torn-photo w-full bg-cream/95 p-5 shadow-xl shadow-ink/10 md:p-8" : "w-full rounded-3xl bg-cream/85 p-6 shadow-xl shadow-ink/10 backdrop-blur md:p-9"}>
-                  {country ? <CountryPanel country={country} trips={byCountry[country.id] ?? []} /> : <Intro />}
-                </div>
-              </div>
-            ))}
+    <section
+      ref={sectionRef}
+      aria-label="Le parcours WonderVibes"
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => (swipe.current = null)}
+      className="relative -mt-16 h-svh touch-pan-y touch-pinch-zoom overflow-hidden"
+    >
+      <div
+        ref={skyRef}
+        className="absolute inset-0 bg-[linear-gradient(180deg,#bfe0fb_0%,#e6f1f7_25%,#fdf7e7_50%,#fde3b8_75%,#f9c58a_100%)] bg-[length:100%_300%] bg-[position:50%_0%]"
+      />
+      <div className="absolute inset-0">
+        <Globe stops={stops} flightRef={flightRef} activeRef={activeRef} />
+      </div>
+      {/* Photos du pays : à droite sur grand écran, en haut sur mobile (plus petites sur les écrans courts) ; masquées pendant le vol. */}
+      <div className="absolute inset-x-5 top-24 h-[34vh] max-md:[@media(max-height:700px)]:top-[4.75rem] max-md:[@media(max-height:700px)]:h-[27vh] md:inset-x-auto md:right-[4%] md:top-[calc(50%-4rem)] md:h-[64vh] md:w-[46%] md:-translate-y-1/2">
+        {countries.map((c, k) => (
+          <div key={c.id} className="hidden md:block">
+            <DestinationCollage photos={c.photos} visible={shown === k + 1} />
           </div>
-        </div>
-        <nav
-          ref={navRef}
-          aria-label="Escales"
-          className="no-scrollbar absolute inset-x-3 bottom-5 mx-auto flex w-max max-w-[calc(100%-1.5rem)] gap-0.5 overflow-x-auto rounded-full bg-white/90 p-1.5 shadow-lg shadow-ink/10 backdrop-blur md:bottom-8 md:max-w-[calc(100vw-30rem)]"
-        >
-          {["Lomé", ...countries.map((c) => c.name)].map((label, k) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => goTo(k)}
-              aria-current={active === k ? "step" : undefined}
-              className={`shrink-0 rounded-full px-2.5 py-1.5 text-sm font-semibold transition-colors ${
-                active === k ? "bg-flame text-white" : "text-ink hover:bg-sand"
+        ))}
+        {countries.map((c, k) => (
+          <div key={c.id} className="md:hidden">
+            <DestinationCollage photos={c.photos} visible={shown === k + 1} compact />
+          </div>
+        ))}
+      </div>
+      <div className="pointer-events-none relative mx-auto flex h-full max-w-6xl items-end px-4 pb-[6.25rem] pt-20 md:items-center md:px-5 md:pb-40">
+        <div className="relative min-h-[15rem] w-full md:min-h-[26rem] md:w-[42%]">
+          {[null, ...countries].map((country, k) => (
+            <div
+              key={k}
+              aria-hidden={shown !== k}
+              inert={shown !== k}
+              className={`absolute inset-0 flex items-end transition-all duration-500 md:items-center ${
+                shown === k ? "pointer-events-auto translate-y-0 opacity-100" : "translate-y-8 opacity-0"
               }`}
             >
-              {label}
-            </button>
+              <div className={country ? "torn-photo w-full bg-cream/95 p-5 shadow-xl shadow-ink/10 md:p-8" : "w-full rounded-3xl bg-cream/85 p-6 shadow-xl shadow-ink/10 backdrop-blur md:p-8"}>
+                {country ? <CountryPanel country={country} trips={byCountry[country.id] ?? []} /> : <Intro />}
+              </div>
+            </div>
           ))}
-        </nav>
-        <p aria-hidden="true" className={`absolute bottom-20 left-1/2 -translate-x-1/2 text-sm font-semibold text-ink/60 transition-opacity md:bottom-24 ${active === 0 ? "opacity-100" : "opacity-0"}`}>
-          Faites défiler pour embarquer
-        </p>
+        </div>
       </div>
+      <p className="sr-only" aria-live="polite">
+        {view.leg ? `En vol vers ${names[view.leg.to]}` : `Escale : ${names[view.stop]}`}
+      </p>
+      {/* Commandes du voyage : billet « escale suivante » et retour. */}
+      <div className="pass-enter absolute inset-x-0 bottom-5 md:bottom-[5.5rem]">
+        <div className="mx-auto flex max-w-6xl items-center gap-2.5 pl-4 pr-[5.5rem] md:relative md:w-max md:p-0">
+          {/* Sur grand écran, le bouton retour se place à gauche du billet, qui reste centré. */}
+          <PrevStopButton
+            className="md:absolute md:right-[calc(100%+0.75rem)]"
+            disabled={(view.leg ? view.target : view.stop) === 0}
+            onClick={prev}
+          />
+          <BoardingPass
+            passRef={passRef}
+            flying={!!view.leg}
+            label={view.leg ? "En vol vers" : view.stop === LAST ? "Rentrer à" : "Décoller pour"}
+            destination={names[view.leg ? view.target : upcoming]}
+            detail={
+              view.leg
+                ? distanceLabel(kmBetween(view.leg.from, view.leg.to) + kmBetween(view.leg.to, view.target))
+                : upcoming === 0
+                  ? ""
+                  : `${upcoming}/${LAST}`
+            }
+            nudge={!hasFlown}
+            onClick={next}
+          />
+        </div>
+      </div>
+      <nav
+        ref={navRef}
+        aria-label="Escales"
+        className="escales-bar no-scrollbar absolute inset-x-3 bottom-6 mx-auto hidden w-max max-w-[calc(100vw-30rem)] gap-0.5 overflow-x-auto rounded-full bg-white/90 p-1.5 shadow-lg shadow-ink/10 backdrop-blur md:flex"
+      >
+        {names.map((label, k) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => request(k)}
+            aria-current={highlighted === k ? "step" : undefined}
+            className={`shrink-0 rounded-full px-2 py-1.5 text-[13px] font-semibold transition-colors min-[1440px]:px-2.5 min-[1440px]:text-sm ${
+              highlighted === k ? "bg-flame text-white" : "text-ink hover:bg-sand"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
     </section>
   );
 }

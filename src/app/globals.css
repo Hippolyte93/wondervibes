@@ -84,3 +84,86 @@ h3 {
     display: none;
   }
 }
+
+/* Barre des escales du globe : bords estompés du côté où elle défile encore. */
+.escales-bar[data-more-left="true"] {
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+}
+.escales-bar[data-more-right="true"] {
+  mask-image: linear-gradient(to left, transparent, #000 2.5rem);
+}
+.escales-bar[data-more-left="true"][data-more-right="true"] {
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}
+
+/* ─── Carte d'embarquement du globe (bouton « escale suivante ») ─── */
+.pass-shadow {
+  filter: drop-shadow(0 10px 18px rgb(242 90 6 / 0.35)) drop-shadow(0 2px 4px rgb(21 32 43 / 0.2));
+  border-radius: 1.1rem;
+}
+.pass-shadow:has(:focus-visible) {
+  outline: 3px solid var(--color-sky);
+  outline-offset: 4px;
+}
+/* Coins arrondis et deux encoches de part et d'autre de la ligne de découpe, comme un vrai billet. */
+.boarding-pass {
+  --stub: 4rem;
+  border-radius: 1rem;
+  overflow: hidden;
+  -webkit-mask:
+    radial-gradient(circle at calc(100% - var(--stub)) 0, #0000 0.55rem, #000 calc(0.55rem + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - var(--stub)) 100%, #0000 0.55rem, #000 calc(0.55rem + 0.5px)) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle at calc(100% - var(--stub)) 0, #0000 0.55rem, #000 calc(0.55rem + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - var(--stub)) 100%, #0000 0.55rem, #000 calc(0.55rem + 0.5px)) bottom / 100% 51% no-repeat;
+}
+/* Reflet qui passe sur le billet de temps en temps. */
+.boarding-pass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.5) 50%, transparent 62%);
+  transform: translateX(-130%);
+  animation: pass-shine 6s ease-in-out 2.5s infinite;
+  pointer-events: none;
+}
+.pass-plane {
+  animation: pass-bob 2.6s ease-in-out infinite;
+}
+.boarding-pass[data-flying] .pass-plane {
+  animation: pass-cruise 0.45s ease-in-out infinite alternate;
+}
+.pass-route-plane {
+  left: calc(var(--t, 0) * 100%);
+  transform: translateX(-50%);
+}
+.pass-nudge {
+  animation: pass-nudge 3.2s ease-in-out 2s infinite;
+}
+.pass-enter {
+  animation: pass-enter 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) 1.4s both;
+}
+@keyframes pass-shine {
+  0%, 72% { transform: translateX(-130%); }
+  92%, 100% { transform: translateX(130%); }
+}
+@keyframes pass-bob {
+  0%, 100% { transform: translateY(1px); }
+  50% { transform: translateY(-2px) rotate(-7deg); }
+}
+@keyframes pass-cruise {
+  from { transform: translate(-1px, 1px) rotate(-4deg); }
+  to { transform: translate(1px, -1px) rotate(4deg); }
+}
+@keyframes pass-nudge {
+  0%, 70%, 100% { transform: none; }
+  78% { transform: translateY(-6px) rotate(-1.5deg); }
+  86% { transform: translateY(0) rotate(1deg); }
+  92% { transform: translateY(-2px); }
+}
+@keyframes pass-enter {
+  from { transform: translateY(140%); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boarding-pass::after, .pass-plane, .pass-nudge, .pass-enter { animation: none; }
+}

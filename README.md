@@ -68,6 +68,8 @@ Le webhook `/api/payments/webhook` est un squelette : vérifier la signature et 
 - **Globe d'accueil** : une escale par pays (`src/components/home/countries.ts` : nom, lieux, texte, photos). Les voyages
   du catalogue s'y rangent d'après leur champ « pays » ; un pays sans voyage prévu propose le sur-mesure. Les terres et
   les contours des pays viennent de Natural Earth (domaine public), générés par `scripts/generate-world.mjs`.
+  On change d'escale avec le billet « Décoller pour… » et le bouton retour, les flèches du clavier, un glissement du
+  doigt sur mobile ou la barre des pays (grand écran) ; le défilement vertical fait simplement descendre la page.
 - **Photos d'illustration** : celles de `public/destinations` viennent d'Unsplash (licence Unsplash : usage commercial
   libre, sans autorisation). Les auteurs sont crédités sur la fiche qui les utilise encore (Ada).
 
