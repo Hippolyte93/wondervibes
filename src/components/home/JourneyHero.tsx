@@ -158,7 +158,7 @@ type JourneyView = { stop: number; leg: { from: number; to: number } | null; tar
  */
 type Guide = "" | "auto" | "done";
 /** Délai entre l'apparition du globe et le vol de démonstration, si le visiteur ne touche à rien (en millisecondes). */
-const DEMO_DELAY = 1000;
+const DEMO_DELAY = 800;
 
 function Journey3D({ trips }: { trips: HeroTrip[] }) {
   const byCountry = useTripsByCountry(trips);
@@ -244,7 +244,7 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
     request(base - 1);
   }, [request, takeControl]);
 
-  // Vol de démonstration, à chaque arrivée sur l'accueil : une seconde après l'apparition du globe (dans la foulée
+  // Vol de démonstration, à chaque arrivée sur l'accueil : 0,8 s après l'apparition du globe (dans la foulée
   // de l'entrée en piqué), l'avion part tout seul vers la première escale, puis une bulle invite à continuer.
   // Seulement si le globe est à l'écran, et pas si le visiteur a déjà pris les commandes.
   useEffect(() => {
@@ -253,7 +253,6 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
     if (!section) return;
     let visible = false;
     let timer = 0;
-    let wait = DEMO_DELAY;
     const arm = () => {
       window.clearTimeout(timer);
       if (!visible || document.hidden) return;
@@ -263,8 +262,7 @@ function Journey3D({ trips }: { trips: HeroTrip[] }) {
         setGuide("auto");
         e.pace = 1.45;
         request(1);
-      }, wait);
-      wait = 1200; // en revenant sur le globe après être descendu dans la page
+      }, DEMO_DELAY);
     };
     const observer = new IntersectionObserver(
       ([entry]) => {
