@@ -30,6 +30,10 @@ export type PaymentCheck = { status: "paid" | "failed" | "pending"; amount?: num
 
 export interface PaymentProvider {
   name: string;
+  /** Moyens que ce prestataire sait encaisser. */
+  methods: PaymentMethod[];
+  /** Montant maximal d'un paiement, s'il y en a un. */
+  maxAmount?: number;
   createPayment(req: PaymentRequest): Promise<PaymentResult>;
   /** Relit l'état réel d'une transaction chez le prestataire (seule source de vérité). */
   checkPayment(tx: { transactionId: string; providerId: string | null }): Promise<PaymentCheck>;

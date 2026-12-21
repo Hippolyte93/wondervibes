@@ -7,6 +7,7 @@ import { isBookable, nightsLabel, sessionLabel, sessionNights, sessionPrice, typ
 import { formatFcfa } from "@/lib/site";
 import { paymentMethods, type PaymentMethod, type PaymentPlan } from "@/lib/payments/types";
 import { planAmount, quote, type PaymentSettings } from "@/lib/payments/pricing";
+import { Segmented } from "./Segmented";
 
 type Errors = Partial<Record<string, string>>;
 
@@ -19,7 +20,20 @@ function defaultSession(trip: TripWithUpcoming | undefined, wanted?: string | nu
   return (open.find((s) => s.id === wanted) ?? open[0])?.id ?? "";
 }
 
-export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; settings: PaymentSettings }) {
+export function BookingForm({
+  trips,
+  settings,
+  methods,
+  maxAmount,
+}: {
+  trips: TripWithUpcoming[];
+  settings: PaymentSettings;
+  /** Moyens encaissables par le prestataire actif. */
+  methods: PaymentMethod[];
+  /** Plafond d'un paiement chez le prestataire, s'il y en a un. */
+  maxAmount?: number;
+}) {
+  const offered = paymentMethods.filter((m) => methods.includes(m.id));
   const router = useRouter();
   const params = useSearchParams();
   const bookable = trips.filter((t) => t.upcoming.some(isBookable));
@@ -28,7 +42,7 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
   const [tripSlug, setTripSlug] = useState(initialTrip?.slug ?? "");
   const [sessionId, setSessionId] = useState(defaultSession(initialTrip, params.get("date")));
   const [travelers, setTravelers] = useState(1);
-  const [method, setMethod] = useState<PaymentMethod>("mobile_money");
+  const [method, setMethod] = useState<PaymentMethod>(offered[0]?.id ?? "mobile_money");
   const hasDeposit = settings.depositPercent < 100;
   const [plan, setPlan] = useState<PaymentPlan>(hasDeposit ? "deposit" : "full");
   const [errors, setErrors] = useState<Errors>({});
@@ -41,6 +55,7 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
   const total = price * travelers;
   const due = planAmount(total, plan, settings);
   const { fee, charged } = quote(due, method, settings);
+  const overLimit = !!maxAmount && !!session && charged > maxAmount;
 
   function chooseTrip(slug: string) {
     setTripSlug(slug);
@@ -184,49 +199,39 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
 
         <fieldset>
           <legend className="font-display text-2xl font-extrabold text-sky">Paiement</legend>
-          {hasDeposit && (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Montant à payer maintenant" {...describe("plan")}>
-              {(
-                [
-                  { id: "deposit", label: `Acompte de ${settings.depositPercent} %`, hint: "Votre place est bloquée, le solde se règle avant le départ." },
-                  { id: "full", label: "Totalité du voyage", hint: "Tout est réglé en une fois." },
-                ] as const
-              ).map((p) => (
-                <label
-                  key={p.id}
-                  className={`cursor-pointer rounded-2xl border-2 p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-flame ${
-                    plan === p.id ? "border-flame bg-flame/5" : "border-ink/15 bg-white"
-                  }`}
-                >
-                  <input type="radio" name="plan" value={p.id} checked={plan === p.id} onChange={() => setPlan(p.id)} className="sr-only" />
-                  <span className="block font-display text-lg font-bold">{p.label}</span>
-                  <span className="text-sm text-ink/65">
-                    {trip && session ? `${formatFcfa(planAmount(total, p.id, settings))}. ` : ""}
-                    {p.hint}
-                  </span>
-                </label>
-              ))}
-            </div>
-          )}
-          {err("plan")}
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {paymentMethods.map((m) => (
-              <label
-                key={m.id}
-                className={`cursor-pointer rounded-2xl border-2 p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-flame ${
-                  method === m.id ? "border-flame bg-flame/5" : "border-ink/15 bg-white"
-                }`}
-              >
-                <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
-                <span className="block font-display text-lg font-bold">{m.label}</span>
-                <span className="text-sm text-ink/65">
-                  {m.hint}
-                  {settings.feePercent[m.id] > 0 && <span className="block">Frais de paiement : {settings.feePercent[m.id]} %</span>}
-                </span>
-              </label>
-            ))}
+          <div className="mt-4 space-y-5">
+            {hasDeposit && (
+              <div {...describe("plan")}>
+                <p className="mb-2 font-medium">Je paie maintenant</p>
+                <Segmented
+                  name="plan"
+                  label="Je paie maintenant"
+                  value={plan}
+                  onChange={setPlan}
+                  options={[
+                    { id: "deposit", label: `Un acompte de ${settings.depositPercent} %` },
+                    { id: "full", label: "La totalité" },
+                  ]}
+                />
+                <p className="mt-2 text-sm text-ink/65">
+                  {plan === "deposit" ? "Votre place est bloquée tout de suite, le solde se règle avant le départ." : "Tout est réglé en une fois."}
+                </p>
+                {err("plan")}
+              </div>
+            )}
+            {offered.length > 1 ? (
+              <div>
+                <p className="mb-2 font-medium">Avec</p>
+                <Segmented name="method" label="Moyen de paiement" value={method} onChange={setMethod} options={offered.map((m) => ({ id: m.id, label: m.label }))} />
+                <p className="mt-2 text-sm text-ink/65">{offered.find((m) => m.id === method)?.hint}</p>
+              </div>
+            ) : (
+              <p className="text-sm text-ink/65">
+                Paiement par <strong className="text-ink">{offered[0]?.label}</strong> : {offered[0]?.hint}
+              </p>
+            )}
+            {err("method")}
           </div>
-          {err("method")}
         </fieldset>
       </div>
 
@@ -240,39 +245,37 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
               <p className="mt-4 font-display text-xl font-bold">{trip.title}</p>
               <p className="text-ink/70">{session ? sessionLabel(session) : "Choisissez une date"}</p>
               <dl className="mt-4 space-y-1 border-t border-ink/10 pt-4">
-                <div className="flex justify-between">
-                  <dt>Prix par personne</dt>
-                  <dd>{session ? formatFcfa(price) : "–"}</dd>
+                <div className="flex justify-between gap-3">
+                  <dt>
+                    Total du voyage
+                    {session && (
+                      <span className="block text-sm text-ink/60">
+                        {travelers} × {formatFcfa(price)}
+                      </span>
+                    )}
+                  </dt>
+                  <dd>{session ? formatFcfa(total) : "–"}</dd>
                 </div>
-                <div className="flex justify-between">
-                  <dt>Voyageurs</dt>
-                  <dd>× {travelers}</dd>
+                <div className="flex items-baseline justify-between gap-3 border-t border-ink/10 pt-3">
+                  <dt className="font-semibold">À payer maintenant</dt>
+                  <dd className="whitespace-nowrap font-display text-xl font-extrabold">{formatFcfa(session ? charged : 0)}</dd>
                 </div>
-                <div className="flex justify-between pt-2 font-semibold">
-                  <dt>Total du voyage</dt>
-                  <dd>{formatFcfa(total)}</dd>
-                </div>
-                {session && due < total && (
-                  <div className="flex justify-between">
-                    <dt>Acompte ({settings.depositPercent} %)</dt>
-                    <dd>{formatFcfa(due)}</dd>
-                  </div>
+                {session && (fee > 0 || due < total) && (
+                  <p className="text-sm text-ink/60">
+                    {fee > 0 && `Dont ${formatFcfa(fee)} de frais de paiement. `}
+                    {due < total && `Puis ${formatFcfa(total - due)} avant le départ.`}
+                  </p>
                 )}
-                {session && fee > 0 && (
-                  <div className="flex justify-between">
-                    <dt>Frais de paiement</dt>
-                    <dd>{formatFcfa(fee)}</dd>
-                  </div>
-                )}
-                <div className="flex justify-between border-t border-ink/10 pt-2 font-display text-xl font-extrabold">
-                  <dt>À payer maintenant</dt>
-                  <dd>{formatFcfa(session ? charged : 0)}</dd>
-                </div>
-                {session && due < total && <p className="text-sm text-ink/60">Reste à régler avant le départ : {formatFcfa(total - due)}</p>}
               </dl>
             </>
           ) : (
             <p className="text-ink/70">Choisissez un voyage et une date pour voir le total.</p>
+          )}
+          {overLimit && (
+            <p className="mt-4 rounded-xl bg-sun/25 p-3 text-sm">
+              Un paiement en ligne est limité à {formatFcfa(maxAmount!)}.{" "}
+              {plan === "full" && hasDeposit ? "Choisissez l'acompte : le solde pourra se payer en plusieurs fois." : "Réduisez le nombre de voyageurs ou écrivez-nous sur WhatsApp."}
+            </p>
           )}
           {formError && (
             <p role="alert" className="mt-4 rounded-xl bg-[#fde8e6] p-3 text-sm font-medium text-[#b42318]">
@@ -281,7 +284,7 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
           )}
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || overLimit}
             className="mt-6 w-full rounded-full bg-flame px-6 py-3.5 font-semibold text-white hover:bg-[#d94e00] disabled:opacity-60"
           >
             {submitting ? "Réservation en cours…" : "Réserver et payer"}

@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { formatFcfa } from "@/lib/site";
 import { quote, DEFAULT_PAYMENT_SETTINGS } from "@/lib/payments/pricing";
 import { paymentMethods, type PaymentMethod } from "@/lib/payments/types";
+import { Segmented } from "./Segmented";
 
 type Summary = {
   reference: string;
@@ -17,6 +18,8 @@ type Summary = {
   remaining: number;
   dueNow: number;
   isDeposit: boolean;
+  isPartial: boolean;
+  methods: PaymentMethod[];
   feePercent: Record<PaymentMethod, number>;
 };
 
@@ -48,6 +51,7 @@ export function BalanceForm() {
         return;
       }
       setSummary(json.summary);
+      if (json.summary?.methods && !json.summary.methods.includes(method)) setMethod(json.summary.methods[0]);
       setDone(!!json.done);
       if (json.payment?.status === "redirect") window.location.href = json.payment.paymentUrl;
       else if (withMethod) setError("Le paiement en ligne n'est pas encore activé. Écrivez-nous sur WhatsApp avec votre référence.");
@@ -92,6 +96,7 @@ export function BalanceForm() {
     );
 
   const settings = { ...DEFAULT_PAYMENT_SETTINGS, feePercent: summary.feePercent };
+  const offered = paymentMethods.filter((m) => summary.methods.includes(m.id));
   const { fee, charged } = quote(summary.dueNow, method, settings);
 
   return (
@@ -119,38 +124,28 @@ export function BalanceForm() {
         <p className="mt-6 rounded-xl bg-[#e3f4e8] p-4 font-medium text-[#1d6b36]">Cette réservation est entièrement réglée. Merci !</p>
       ) : (
         <>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            {paymentMethods.map((m) => (
-              <label
-                key={m.id}
-                className={`cursor-pointer rounded-2xl border-2 p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-flame ${
-                  method === m.id ? "border-flame bg-flame/5" : "border-ink/15 bg-white"
-                }`}
-              >
-                <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
-                <span className="block font-display text-lg font-bold">{m.label}</span>
-                <span className="text-sm text-ink/65">{m.hint}</span>
-              </label>
-            ))}
-          </div>
-          <dl className="mt-4 space-y-1">
-            {summary.isDeposit && (
-              <div className="flex justify-between">
-                <dt>Acompte</dt>
-                <dd>{formatFcfa(summary.dueNow)}</dd>
-              </div>
-            )}
-            {fee > 0 && (
-              <div className="flex justify-between">
-                <dt>Frais de paiement</dt>
-                <dd>{formatFcfa(fee)}</dd>
-              </div>
-            )}
-            <div className="flex justify-between font-display text-xl font-extrabold">
-              <dt>À payer maintenant</dt>
-              <dd>{formatFcfa(charged)}</dd>
+          {offered.length > 1 ? (
+            <div className="mt-6">
+              <p className="mb-2 font-medium">Payer avec</p>
+              <Segmented name="method" label="Moyen de paiement" value={method} onChange={setMethod} options={offered.map((m) => ({ id: m.id, label: m.label }))} />
+              <p className="mt-2 text-sm text-ink/65">{offered.find((m) => m.id === method)?.hint}</p>
             </div>
-          </dl>
+          ) : (
+            <p className="mt-6 text-sm text-ink/65">
+              Paiement par <strong className="text-ink">{offered[0]?.label}</strong> : {offered[0]?.hint}
+            </p>
+          )}
+          <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-ink/10 pt-3">
+            <span className="font-semibold">À payer maintenant</span>
+            <span className="whitespace-nowrap font-display text-xl font-extrabold">{formatFcfa(charged)}</span>
+          </div>
+          {(fee > 0 || summary.isPartial || summary.isDeposit) && (
+            <p className="mt-1 text-sm text-ink/60">
+              {summary.isDeposit && "Acompte pour bloquer votre place. "}
+              {fee > 0 && `Dont ${formatFcfa(fee)} de frais de paiement. `}
+              {summary.isPartial && "Un paiement en ligne est plafonné : le reste se paiera ensuite avec le même lien."}
+            </p>
+          )}
           {errorBox}
           <button disabled={busy} className={`${primary} mt-6`}>
             {busy ? "Redirection…" : `Payer ${formatFcfa(charged)}`}

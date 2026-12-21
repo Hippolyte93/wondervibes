@@ -13,6 +13,7 @@ export function fedapayProvider(secretKey: string, env: "sandbox" | "live"): Pay
 
   return {
     name: "fedapay",
+    methods: ["mobile_money", "card"],
 
     async createPayment(req: PaymentRequest): Promise<PaymentResult> {
       const localNumber = req.customer.phone.replace(/\D/g, "").replace(/^228/, "");
