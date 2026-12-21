@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { CATALOG_TAG } from "@/lib/catalog";
 import { isBookable, sessionLabel, sessionPrice, withUpcoming } from "@/lib/trips";
 import { loadTrips, todayIso } from "@/lib/upcoming";
 import { getPaymentProvider } from "@/lib/payments";
-import type { PaymentMethod } from "@/lib/payments/types";
+import { planAmount, quote } from "@/lib/payments/pricing";
+import { startPayment, siteOrigin, type BookingForPayment } from "@/lib/payments/service";
+import { loadPaymentSettings } from "@/lib/payments/settings";
+import type { PaymentMethod, PaymentPlan } from "@/lib/payments/types";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
-const METHODS: PaymentMethod[] = ["tmoney", "flooz", "card"];
+const METHODS: PaymentMethod[] = ["mobile_money", "card"];
+const PLANS: PaymentPlan[] = ["deposit", "full"];
 const MAX_TRAVELERS = 10;
 
 function str(v: unknown, max = 120) {
@@ -29,6 +35,7 @@ export async function POST(request: Request) {
   const email = str(body.email, 200);
   const phone = str(body.phone, 30);
   const method = str(body.method) as PaymentMethod;
+  const plan = str(body.plan) as PaymentPlan;
   const notes = str(body.notes, 1000);
 
   const errors: Record<string, string> = {};
@@ -42,24 +49,39 @@ export async function POST(request: Request) {
   if (!/^\S+@\S+\.\S+$/.test(email)) errors.email = "Indiquez une adresse e-mail valide.";
   if (phone.replace(/\D/g, "").length < 8) errors.phone = "Indiquez un numéro de téléphone valide.";
   if (!METHODS.includes(method)) errors.method = "Choisissez un moyen de paiement.";
+  if (!PLANS.includes(plan)) errors.plan = "Choisissez l'acompte ou le paiement total.";
   if (session?.seatsLeft !== undefined && Number.isInteger(travelers) && travelers > session.seatsLeft && !errors.sessionId)
     errors.travelers = `Il reste ${session.seatsLeft} ${session.seatsLeft > 1 ? "places" : "place"} à cette date.`;
   if (!trip || !session || Object.keys(errors).length) return NextResponse.json({ errors }, { status: 422 });
 
-  // Le montant est toujours recalculé côté serveur.
-  const amount = sessionPrice(trip, session) * travelers;
+  // Les montants sont toujours recalculés côté serveur.
+  const total = sessionPrice(trip, session) * travelers;
+  const settings = await loadPaymentSettings();
+  const due = planAmount(total, plan, settings);
+  const { fee, charged } = quote(due, method, settings);
   const reference = `WV-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin;
+  const description = `${trip.title} (${sessionLabel(session)}) x${travelers}`;
 
   const supabase = getSupabaseAdmin();
-  if (supabase) {
-    const { error } = await supabase.from("bookings").insert({
+  if (!supabase) {
+    // Sans base de données, impossible de suivre un vrai paiement : on reste en mode démo.
+    if (getPaymentProvider().name !== "demo") {
+      console.error("Paiement en ligne activé mais Supabase n'est pas configuré.");
+      return NextResponse.json({ error: "Le paiement en ligne est momentanément indisponible. Écrivez-nous sur WhatsApp." }, { status: 503 });
+    }
+    return NextResponse.json({ reference, amount: total, due, fee, charged, payment: { mode: "demo", status: "pending" } });
+  }
+
+  const { data: booking, error } = await supabase
+    .from("bookings")
+    .insert({
       reference,
       trip_slug: trip.slug,
       session_id: session.id,
       start_date: session.startDate,
       travelers,
-      amount,
+      amount: total,
+      payment_plan: plan,
       first_name: firstName,
       last_name: lastName,
       email,
@@ -67,26 +89,27 @@ export async function POST(request: Request) {
       payment_method: method,
       notes,
       status: "pending_payment",
-    });
-    if (error) {
-      console.error("Supabase insert failed", error.message);
-      return NextResponse.json({ error: "La réservation n'a pas pu être enregistrée. Réessayez ou écrivez-nous sur WhatsApp." }, { status: 500 });
-    }
+    })
+    .select("id, reference, amount, paid_amount, fees_paid, status, first_name, last_name, email, phone")
+    .single<BookingForPayment>();
+  if (error || !booking) {
+    console.error("Supabase insert failed", error?.message);
+    return NextResponse.json({ error: "La réservation n'a pas pu être enregistrée. Réessayez ou écrivez-nous sur WhatsApp." }, { status: 500 });
   }
+  revalidateTag(CATALOG_TAG, "max"); // places restantes
 
   try {
-    const payment = await getPaymentProvider().createPayment({
-      reference,
-      amount,
-      description: `${trip.title} (${sessionLabel(session)}) x${travelers}`,
+    const payment = await startPayment(supabase, {
+      booking,
+      kind: plan,
       method,
-      customer: { firstName, lastName, email, phone },
-      returnUrl: `${origin}/reserver/confirmation?ref=${reference}`,
+      amount: due,
+      fee,
+      charged,
+      description: plan === "deposit" ? `Acompte ${description}` : description,
+      origin: siteOrigin(request),
     });
-    if (supabase && payment.status === "redirect") {
-      await supabase.from("bookings").update({ payment_provider_id: payment.providerId }).eq("reference", reference);
-    }
-    return NextResponse.json({ reference, amount, payment });
+    return NextResponse.json({ reference, amount: total, due, fee, charged, payment });
   } catch (e) {
     console.error(e);
     return NextResponse.json(

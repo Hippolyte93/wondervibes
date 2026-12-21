@@ -76,7 +76,17 @@ alter table public.bookings add column if not exists source text not null defaul
 -- Moyens de paiement : ceux du site, plus ceux qu'on note à la main depuis l'admin.
 alter table public.bookings drop constraint if exists bookings_payment_method_check;
 alter table public.bookings add constraint bookings_payment_method_check
-  check (payment_method in ('tmoney', 'flooz', 'card', 'cash', 'virement', 'autre'));
+  check (payment_method in ('mobile_money', 'tmoney', 'flooz', 'card', 'cash', 'virement', 'autre'));
+-- Paiement en ligne : acompte ou totalité, montant déjà payé (hors frais) et frais de paiement payés par le client.
+-- « deposit_paid » : acompte reçu, la place est bloquée, le solde reste à payer.
+alter table public.bookings add column if not exists payment_plan text not null default 'full';
+alter table public.bookings add column if not exists paid_amount integer not null default 0;
+alter table public.bookings add column if not exists fees_paid integer not null default 0;
+alter table public.bookings drop constraint if exists bookings_payment_plan_check;
+alter table public.bookings add constraint bookings_payment_plan_check check (payment_plan in ('deposit', 'full'));
+alter table public.bookings drop constraint if exists bookings_status_check;
+alter table public.bookings add constraint bookings_status_check
+  check (status in ('pending_payment', 'deposit_paid', 'paid', 'cancelled', 'refunded'));
 alter table public.bookings drop constraint if exists bookings_travelers_check;
 alter table public.bookings add constraint bookings_travelers_check check (travelers between 1 and 50);
 alter table public.bookings alter column email set default '';
@@ -84,12 +94,45 @@ alter table public.bookings alter column email set default '';
 create index if not exists bookings_trip_slug_idx on public.bookings (trip_slug);
 create index if not exists bookings_session_idx on public.bookings (session_id);
 
--- Places prises par date : voyageurs des réservations en attente de paiement ou payées.
+-- ─── Paiements ──────────────────────────────────────────────────────────────
+-- Une ligne par tentative de paiement (acompte, totalité, solde) ou par paiement reçu à la main.
+-- amount = part du voyage réglée ; fee = frais de paiement ajoutés ; charged = montant débité au client.
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  booking_id uuid not null references public.bookings (id) on delete cascade,
+  transaction_id text unique not null,
+  kind text not null check (kind in ('deposit', 'full', 'balance', 'manual')),
+  method text not null,
+  amount integer not null check (amount >= 0),
+  fee integer not null default 0 check (fee >= 0),
+  charged integer not null check (charged >= 0),
+  provider text not null,
+  provider_id text,
+  status text not null default 'pending' check (status in ('pending', 'paid', 'failed')),
+  detail text,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz
+);
+create index if not exists payments_booking_idx on public.payments (booking_id);
+create index if not exists payments_provider_idx on public.payments (provider_id);
+
+-- Réservations déjà marquées « payé » avant l'arrivée du paiement en ligne : tout est considéré comme réglé.
+update public.bookings set paid_amount = amount where status = 'paid' and paid_amount = 0;
+
+-- ─── Réglages ───────────────────────────────────────────────────────────────
+-- Réglages modifiables depuis l'admin (ex. clé « payments » : pourcentage d'acompte et frais de paiement).
+create table if not exists public.settings (
+  key text primary key,
+  value jsonb not null default '{}',
+  updated_at timestamptz not null default now()
+);
+
+-- Places prises par date : voyageurs des réservations en attente de paiement, avec acompte ou payées.
 create or replace view public.session_fill
 with (security_invoker = true) as
 select
   s.id as session_id,
-  coalesce(sum(b.travelers) filter (where b.status = 'paid'), 0)::int as paid,
+  coalesce(sum(b.travelers) filter (where b.status in ('paid', 'deposit_paid')), 0)::int as paid,
   coalesce(sum(b.travelers) filter (where b.status = 'pending_payment'), 0)::int as pending
 from public.trip_sessions s
 left join public.bookings b on b.session_id = s.id
@@ -118,6 +161,8 @@ alter table public.trips enable row level security;
 alter table public.trip_sessions enable row level security;
 alter table public.bookings enable row level security;
 alter table public.requests enable row level security;
+alter table public.payments enable row level security;
+alter table public.settings enable row level security;
 
 drop policy if exists "Voyages publiés lisibles" on public.trips;
 create policy "Voyages publiés lisibles" on public.trips for select using (published);
@@ -129,7 +174,7 @@ create policy "Dates des voyages publiés lisibles" on public.trip_sessions for 
 -- Droits du serveur du site (clé secrète). Supabase les donne d'habitude tout seul,
 -- mais pas quand l'option « exposer automatiquement les nouvelles tables » est désactivée.
 grant usage on schema public to service_role;
-grant all on public.trips, public.trip_sessions, public.bookings, public.requests to service_role;
+grant all on public.trips, public.trip_sessions, public.bookings, public.requests, public.payments, public.settings to service_role;
 grant select on public.session_fill to service_role;
 -- Lecture publique (navigateur) limitée par les règles RLS ci-dessus.
 grant select on public.trips, public.trip_sessions to anon, authenticated;

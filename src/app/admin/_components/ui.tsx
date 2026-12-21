@@ -14,6 +14,7 @@ const NAV = [
   { href: "/admin", label: "Tableau de bord" },
   { href: "/admin/voyages", label: "Voyages et dates" },
   { href: "/admin/demandes", label: "Demandes de devis" },
+  { href: "/admin/paiements", label: "Paiements" },
 ] as const;
 
 export function AdminShell({ email, current, children }: { email: string; current: (typeof NAV)[number]["href"]; children: ReactNode }) {
@@ -152,18 +153,35 @@ export const SESSION_STATUS: Record<string, { label: string; className: string }
 
 export const BOOKING_STATUS: Record<string, string> = {
   pending_payment: "En attente de paiement",
+  deposit_paid: "Acompte payé",
   paid: "Payé",
   cancelled: "Annulé",
   refunded: "Remboursé",
 };
 
 export const PAYMENT_METHODS: Record<string, string> = {
-  tmoney: "T-Money",
+  mobile_money: "Mobile Money",
+  tmoney: "Mixx by Yas (T-Money)",
   flooz: "Flooz",
   card: "Carte",
   cash: "Espèces",
   virement: "Virement",
   autre: "Autre",
+};
+
+export { cashedAmount } from "@/lib/payments/pricing";
+
+export const PAYMENT_STATUS: Record<string, { label: string; className: string }> = {
+  pending: { label: "En cours", className: "bg-sand text-ink/80" },
+  paid: { label: "Reçu", className: "bg-[#e3f4e8] text-[#1d6b36]" },
+  failed: { label: "Échoué", className: "bg-[#fde8e6] text-[#b42318]" },
+};
+
+export const PAYMENT_KIND: Record<string, string> = {
+  deposit: "Acompte",
+  full: "Totalité",
+  balance: "Solde",
+  manual: "Reçu à la main",
 };
 
 export function Badge({ className, children }: { className: string; children: ReactNode }) {

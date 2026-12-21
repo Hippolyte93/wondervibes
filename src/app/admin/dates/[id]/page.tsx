@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
-import { attempt, getSessionDetail } from "@/lib/admin/data";
-import { AdminShell, DbError, Badge, Card, dateRange, dateTime, FillBar, money, PageTitle, PAYMENT_METHODS, SESSION_STATUS, StatTile, btnGhost } from "../../_components/ui";
-import { BookingStatusSelect, ParticipantForm } from "./ParticipantForm";
+import { attempt, getSessionDetail, paymentsByBooking } from "@/lib/admin/data";
+import { AdminShell, DbError, Badge, Card, cashedAmount, dateRange, dateTime, FillBar, money, PageTitle, PAYMENT_KIND, PAYMENT_METHODS, PAYMENT_STATUS, SESSION_STATUS, StatTile, btnGhost } from "../../_components/ui";
+import { BalanceLink, BookingStatusSelect, ManualPaymentForm, ParticipantForm } from "./ParticipantForm";
 
 export const metadata: Metadata = { title: "Inscrits" };
 
@@ -12,7 +12,10 @@ const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "")}`;
 export default async function SessionPage({ params }: PageProps<"/admin/dates/[id]">) {
   const admin = await requireAdmin();
   const { id } = await params;
-  const loaded = await attempt(() => getSessionDetail(decodeURIComponent(id)));
+  const loaded = await attempt(async () => {
+    const detail = await getSessionDetail(decodeURIComponent(id));
+    return detail && { ...detail, payments: await paymentsByBooking(detail.bookings.map((b) => b.id)) };
+  });
   if (loaded.error !== null)
     return (
       <AdminShell email={admin.email} current="/admin/voyages">
@@ -21,12 +24,12 @@ export default async function SessionPage({ params }: PageProps<"/admin/dates/[i
     );
   const detail = loaded.data;
   if (!detail) notFound();
-  const { session, trip, bookings } = detail;
+  const { session, trip, bookings, payments } = detail;
 
-  const active = bookings.filter((b) => b.status === "paid" || b.status === "pending_payment");
-  const paid = active.filter((b) => b.status === "paid").reduce((n, b) => n + b.travelers, 0);
+  const active = bookings.filter((b) => b.status === "paid" || b.status === "deposit_paid" || b.status === "pending_payment");
+  const paid = active.filter((b) => b.status !== "pending_payment").reduce((n, b) => n + b.travelers, 0);
   const pending = active.filter((b) => b.status === "pending_payment").reduce((n, b) => n + b.travelers, 0);
-  const cashed = active.filter((b) => b.status === "paid").reduce((n, b) => n + b.amount, 0);
+  const cashed = active.reduce((n, b) => n + cashedAmount(b), 0);
   const expected = active.reduce((n, b) => n + b.amount, 0);
   const left = session.seats_total == null ? null : Math.max(0, session.seats_total - paid - pending);
   const unit = session.price_fcfa ?? trip?.price_fcfa ?? 0;
@@ -46,8 +49,8 @@ export default async function SessionPage({ params }: PageProps<"/admin/dates/[i
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile label="Voyageurs inscrits" value={paid + pending} hint={<FillBar paid={paid} pending={pending} seats={session.seats_total} />} />
         <StatTile label="Places restantes" value={left ?? "∞"} hint={session.seats_total ? `sur ${session.seats_total} places` : "Pas de limite définie"} />
-        <StatTile label="Encaissé" value={<span className="text-2xl sm:text-3xl">{money(cashed)}</span>} hint={`${paid} voyageur(s) ont payé`} />
-        <StatTile label="Reste à encaisser" value={<span className="text-2xl sm:text-3xl">{money(expected - cashed)}</span>} hint={`${pending} voyageur(s) en attente`} />
+        <StatTile label="Encaissé" value={<span className="text-2xl sm:text-3xl">{money(cashed)}</span>} hint={`${paid} voyageur(s) avec acompte ou payé`} />
+        <StatTile label="Reste à encaisser" value={<span className="text-2xl sm:text-3xl">{money(expected - cashed)}</span>} hint={`${pending} voyageur(s) sans paiement`} />
       </div>
 
       <Card title={`Liste des inscrits (${bookings.length})`} className="mt-6">
@@ -61,7 +64,7 @@ export default async function SessionPage({ params }: PageProps<"/admin/dates/[i
                   <th className="px-5 py-2 font-semibold">Nom</th>
                   <th className="px-3 py-2 font-semibold">Contact</th>
                   <th className="px-3 py-2 text-right font-semibold">Pers.</th>
-                  <th className="px-3 py-2 text-right font-semibold">Montant</th>
+                  <th className="px-3 py-2 text-right font-semibold">Payé / total</th>
                   <th className="px-3 py-2 font-semibold">Paiement</th>
                   <th className="px-5 py-2 font-semibold">Statut</th>
                 </tr>
@@ -85,10 +88,31 @@ export default async function SessionPage({ params }: PageProps<"/admin/dates/[i
                       {b.email && <p className="text-xs text-ink/60">{b.email}</p>}
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">{b.travelers}</td>
-                    <td className="px-3 py-3 text-right tabular-nums">{money(b.amount)}</td>
-                    <td className="px-3 py-3">{PAYMENT_METHODS[b.payment_method] ?? b.payment_method}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">
+                      <p className="font-semibold">{money(cashedAmount(b))}</p>
+                      <p className="text-xs text-ink/55">sur {money(b.amount)}</p>
+                      {b.fees_paid > 0 && <p className="text-xs text-ink/55">+ {money(b.fees_paid)} de frais</p>}
+                    </td>
+                    <td className="px-3 py-3">
+                      <p>{PAYMENT_METHODS[b.payment_method] ?? b.payment_method}</p>
+                      {b.payment_plan === "deposit" && <p className="text-xs text-ink/55">avec acompte</p>}
+                      {(payments.get(b.id) ?? []).map((p) => (
+                        <p key={p.id} className="text-xs text-ink/60">
+                          {PAYMENT_KIND[p.kind] ?? p.kind} {money(p.charged)} · <span className={p.status === "failed" ? "text-[#b42318]" : ""}>{PAYMENT_STATUS[p.status]?.label ?? p.status}</span>
+                        </p>
+                      ))}
+                    </td>
                     <td className="px-5 py-3">
                       <BookingStatusSelect id={b.id} status={b.status} />
+                      {(b.status === "pending_payment" || b.status === "deposit_paid") && (
+                        <details className="mt-2 text-xs">
+                          <summary className="cursor-pointer font-semibold text-sky">Paiement reçu / lien</summary>
+                          <div className="mt-2 w-64 space-y-3">
+                            <BalanceLink reference={b.reference} />
+                            <ManualPaymentForm bookingId={b.id} remaining={Math.max(0, b.amount - cashedAmount(b))} />
+                          </div>
+                        </details>
+                      )}
                     </td>
                   </tr>
                 ))}

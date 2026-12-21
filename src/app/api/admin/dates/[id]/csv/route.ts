@@ -1,8 +1,10 @@
 import { getAdmin } from "@/lib/admin/auth";
 import { getSessionDetail } from "@/lib/admin/data";
+import { cashedAmount } from "@/lib/payments/pricing";
 
 const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-const STATUS: Record<string, string> = { pending_payment: "En attente", paid: "Payé", cancelled: "Annulé", refunded: "Remboursé" };
+
+const STATUS: Record<string, string> = { pending_payment: "En attente", deposit_paid: "Acompte payé", paid: "Payé", cancelled: "Annulé", refunded: "Remboursé" };
 
 /** Liste des inscrits d'une date, au format CSV (s'ouvre dans Excel ou Google Sheets). */
 export async function GET(_: Request, ctx: RouteContext<"/api/admin/dates/[id]/csv">) {
@@ -12,8 +14,8 @@ export async function GET(_: Request, ctx: RouteContext<"/api/admin/dates/[id]/c
   if (!detail) return new Response("Date introuvable", { status: 404 });
 
   const rows = [
-    ["Référence", "Prénom", "Nom", "Téléphone", "E-mail", "Voyageurs", "Montant (FCFA)", "Paiement", "Statut", "Note", "Inscrit le"],
-    ...detail.bookings.map((b) => [b.reference, b.first_name, b.last_name, b.phone, b.email, b.travelers, b.amount, b.payment_method, STATUS[b.status] ?? b.status, b.notes, b.created_at.slice(0, 10)]),
+    ["Référence", "Prénom", "Nom", "Téléphone", "E-mail", "Voyageurs", "Montant (FCFA)", "Payé (FCFA)", "Reste (FCFA)", "Paiement", "Statut", "Note", "Inscrit le"],
+    ...detail.bookings.map((b) => [b.reference, b.first_name, b.last_name, b.phone, b.email, b.travelers, b.amount, cashedAmount(b), Math.max(0, b.amount - cashedAmount(b)), b.payment_method, STATUS[b.status] ?? b.status, b.notes, b.created_at.slice(0, 10)]),
   ];
   // Séparateur « ; » et BOM UTF-8 : Excel en français l'ouvre directement avec les accents.
   const csv = "﻿" + rows.map((r) => r.map(cell).join(";")).join("\r\n");

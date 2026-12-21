@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { isBookable, nightsLabel, sessionLabel, sessionNights, sessionPrice, type TripWithUpcoming } from "@/lib/trips";
 import { formatFcfa } from "@/lib/site";
-import { paymentMethods, type PaymentMethod } from "@/lib/payments/types";
+import { paymentMethods, type PaymentMethod, type PaymentPlan } from "@/lib/payments/types";
+import { planAmount, quote, type PaymentSettings } from "@/lib/payments/pricing";
 
 type Errors = Partial<Record<string, string>>;
 
@@ -18,7 +19,7 @@ function defaultSession(trip: TripWithUpcoming | undefined, wanted?: string | nu
   return (open.find((s) => s.id === wanted) ?? open[0])?.id ?? "";
 }
 
-export function BookingForm({ trips }: { trips: TripWithUpcoming[] }) {
+export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; settings: PaymentSettings }) {
   const router = useRouter();
   const params = useSearchParams();
   const bookable = trips.filter((t) => t.upcoming.some(isBookable));
@@ -27,7 +28,9 @@ export function BookingForm({ trips }: { trips: TripWithUpcoming[] }) {
   const [tripSlug, setTripSlug] = useState(initialTrip?.slug ?? "");
   const [sessionId, setSessionId] = useState(defaultSession(initialTrip, params.get("date")));
   const [travelers, setTravelers] = useState(1);
-  const [method, setMethod] = useState<PaymentMethod>("tmoney");
+  const [method, setMethod] = useState<PaymentMethod>("mobile_money");
+  const hasDeposit = settings.depositPercent < 100;
+  const [plan, setPlan] = useState<PaymentPlan>(hasDeposit ? "deposit" : "full");
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -36,6 +39,8 @@ export function BookingForm({ trips }: { trips: TripWithUpcoming[] }) {
   const session = trip?.upcoming.find((s) => s.id === sessionId);
   const price = trip && session ? sessionPrice(trip, session) : 0;
   const total = price * travelers;
+  const due = planAmount(total, plan, settings);
+  const { fee, charged } = quote(due, method, settings);
 
   function chooseTrip(slug: string) {
     setTripSlug(slug);
@@ -52,7 +57,7 @@ export function BookingForm({ trips }: { trips: TripWithUpcoming[] }) {
       const res = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, tripSlug, sessionId, travelers, method }),
+        body: JSON.stringify({ ...data, tripSlug, sessionId, travelers, method, plan }),
       });
       const json = await res.json();
       if (res.status === 422) {
@@ -67,7 +72,7 @@ export function BookingForm({ trips }: { trips: TripWithUpcoming[] }) {
         window.location.href = json.payment.paymentUrl;
         return;
       }
-      router.push(`/reserver/confirmation?ref=${json.reference}&voyage=${tripSlug}&date=${sessionId}&n=${travelers}&demo=1`);
+      router.push(`/reserver/confirmation?ref=${json.reference}&voyage=${tripSlug}&date=${sessionId}&n=${travelers}&du=${json.charged}&demo=1`);
     } catch {
       setFormError("Connexion impossible. Vérifiez votre réseau et réessayez.");
     } finally {
@@ -179,7 +184,32 @@ export function BookingForm({ trips }: { trips: TripWithUpcoming[] }) {
 
         <fieldset>
           <legend className="font-display text-2xl font-extrabold text-sky">Paiement</legend>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {hasDeposit && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Montant à payer maintenant" {...describe("plan")}>
+              {(
+                [
+                  { id: "deposit", label: `Acompte de ${settings.depositPercent} %`, hint: "Votre place est bloquée, le solde se règle avant le départ." },
+                  { id: "full", label: "Totalité du voyage", hint: "Tout est réglé en une fois." },
+                ] as const
+              ).map((p) => (
+                <label
+                  key={p.id}
+                  className={`cursor-pointer rounded-2xl border-2 p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-flame ${
+                    plan === p.id ? "border-flame bg-flame/5" : "border-ink/15 bg-white"
+                  }`}
+                >
+                  <input type="radio" name="plan" value={p.id} checked={plan === p.id} onChange={() => setPlan(p.id)} className="sr-only" />
+                  <span className="block font-display text-lg font-bold">{p.label}</span>
+                  <span className="text-sm text-ink/65">
+                    {trip && session ? `${formatFcfa(planAmount(total, p.id, settings))}. ` : ""}
+                    {p.hint}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+          {err("plan")}
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {paymentMethods.map((m) => (
               <label
                 key={m.id}
@@ -189,7 +219,10 @@ export function BookingForm({ trips }: { trips: TripWithUpcoming[] }) {
               >
                 <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
                 <span className="block font-display text-lg font-bold">{m.label}</span>
-                <span className="text-sm text-ink/65">{m.hint}</span>
+                <span className="text-sm text-ink/65">
+                  {m.hint}
+                  {settings.feePercent[m.id] > 0 && <span className="block">Frais de paiement : {settings.feePercent[m.id]} %</span>}
+                </span>
               </label>
             ))}
           </div>
@@ -215,10 +248,27 @@ export function BookingForm({ trips }: { trips: TripWithUpcoming[] }) {
                   <dt>Voyageurs</dt>
                   <dd>× {travelers}</dd>
                 </div>
-                <div className="flex justify-between pt-2 font-display text-xl font-extrabold">
-                  <dt>Total</dt>
+                <div className="flex justify-between pt-2 font-semibold">
+                  <dt>Total du voyage</dt>
                   <dd>{formatFcfa(total)}</dd>
                 </div>
+                {session && due < total && (
+                  <div className="flex justify-between">
+                    <dt>Acompte ({settings.depositPercent} %)</dt>
+                    <dd>{formatFcfa(due)}</dd>
+                  </div>
+                )}
+                {session && fee > 0 && (
+                  <div className="flex justify-between">
+                    <dt>Frais de paiement</dt>
+                    <dd>{formatFcfa(fee)}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-ink/10 pt-2 font-display text-xl font-extrabold">
+                  <dt>À payer maintenant</dt>
+                  <dd>{formatFcfa(session ? charged : 0)}</dd>
+                </div>
+                {session && due < total && <p className="text-sm text-ink/60">Reste à régler avant le départ : {formatFcfa(total - due)}</p>}
               </dl>
             </>
           ) : (
