@@ -7,6 +7,9 @@ import { CATALOG_TAG } from "@/lib/catalog";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { cleanAmbiance } from "@/lib/photos";
 import { trips as staticTrips } from "@/lib/trips";
+import { cleanSettings } from "@/lib/payments/pricing";
+import { addToBooking } from "@/lib/payments/service";
+import { PAYMENT_SETTINGS_TAG } from "@/lib/payments/settings";
 
 export type FormState = { error?: string; errors?: Record<string, string>; ok?: string } | undefined;
 
@@ -257,8 +260,8 @@ export async function deleteSession(id: string, tripSlug: string) {
 
 // ─── Inscrits ───────────────────────────────────────────────────────────────
 
-const STATUSES = ["pending_payment", "paid", "cancelled", "refunded"];
-const METHODS = ["tmoney", "flooz", "card", "cash", "virement", "autre"];
+const STATUSES = ["pending_payment", "deposit_paid", "paid", "cancelled", "refunded"];
+const METHODS = ["mobile_money", "tmoney", "flooz", "card", "cash", "virement", "autre"];
 
 export async function addParticipant(_: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
@@ -282,7 +285,7 @@ export async function addParticipant(_: FormState, fd: FormData): Promise<FormSt
   if (email && !/^\S+@\S+\.\S+$/.test(email)) errors.email = "E-mail invalide.";
   if (!Number.isInteger(travelers) || travelers < 1 || travelers > 50) errors.travelers = "Entre 1 et 50.";
   if (!METHODS.includes(method)) errors.payment_method = "Choisissez un moyen de paiement.";
-  if (!STATUSES.includes(status)) errors.status = "Statut inconnu.";
+  if (!["pending_payment", "paid"].includes(status)) errors.status = "Statut inconnu.";
   if (Object.keys(errors).length) return { errors };
 
   const unit = session.price_fcfa ?? (session.trips as { price_fcfa: number } | null)?.price_fcfa ?? 0;
@@ -293,6 +296,7 @@ export async function addParticipant(_: FormState, fd: FormData): Promise<FormSt
     start_date: session.start_date,
     travelers,
     amount: unit * travelers,
+    paid_amount: status === "paid" ? unit * travelers : 0,
     first_name: firstName,
     last_name: lastName,
     email,
@@ -312,6 +316,57 @@ export async function setBookingStatus(id: string, status: string) {
   if (!STATUSES.includes(status)) return;
   await db().from("bookings").update({ status }).eq("id", id);
   updateTag(CATALOG_TAG);
+}
+
+// ─── Paiements ──────────────────────────────────────────────────────────────
+
+/** Enregistre un paiement reçu hors du site (espèces, virement, Mobile Money direct…). */
+export async function recordManualPayment(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const bookingId = text(fd, "booking_id", 60);
+  const amount = Number(text(fd, "amount").replace(/\s/g, ""));
+  const method = text(fd, "method");
+  if (!Number.isInteger(amount) || amount <= 0) return { error: "Indiquez un montant en FCFA." };
+  if (!METHODS.includes(method)) return { error: "Choisissez un moyen de paiement." };
+  const supabase = db();
+  const { data: booking } = await supabase.from("bookings").select("id, reference").eq("id", bookingId).maybeSingle();
+  if (!booking) return { error: "Réservation introuvable." };
+  const { error } = await supabase.from("payments").insert({
+    booking_id: booking.id,
+    transaction_id: `${booking.reference}-M${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
+    kind: "manual",
+    method,
+    amount,
+    fee: 0,
+    charged: amount,
+    provider: "manual",
+    status: "paid",
+    paid_at: new Date().toISOString(),
+    detail: text(fd, "note", 300) || null,
+  });
+  if (error) return { error: error.message };
+  await addToBooking(supabase, booking.id, amount, 0);
+  updateTag(CATALOG_TAG);
+  return { ok: `Paiement de ${amount.toLocaleString("fr-FR")} FCFA enregistré.` };
+}
+
+/** Pourcentage d'acompte et frais de paiement répercutés au client. */
+export async function savePaymentSettings(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const num = (name: string) => Number(text(fd, name).replace(",", "."));
+  const deposit = num("deposit_percent");
+  const mm = num("fee_mobile_money");
+  const card = num("fee_card");
+  const errors: Record<string, string> = {};
+  if (!Number.isFinite(deposit) || deposit < 1 || deposit > 100) errors.deposit_percent = "Entre 1 et 100 %.";
+  if (!Number.isFinite(mm) || mm < 0 || mm > 20) errors.fee_mobile_money = "Entre 0 et 20 %.";
+  if (!Number.isFinite(card) || card < 0 || card > 20) errors.fee_card = "Entre 0 et 20 %.";
+  if (Object.keys(errors).length) return { errors };
+  const value = cleanSettings({ depositPercent: deposit, feePercent: { mobile_money: mm, card } });
+  const { error } = await db().from("settings").upsert({ key: "payments", value, updated_at: new Date().toISOString() });
+  if (error) return { error: `${error.message}. Avez-vous relancé supabase/schema.sql après la mise à jour du site ?` };
+  updateTag(PAYMENT_SETTINGS_TAG);
+  return { ok: "Réglages enregistrés. Ils s'appliquent aux prochaines réservations." };
 }
 
 // ─── Demandes de devis ──────────────────────────────────────────────────────

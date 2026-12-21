@@ -2,7 +2,7 @@
 
 import { keepValues } from "../../_components/keepValues";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { addParticipant, setBookingStatus, type FormState } from "../../actions";
+import { addParticipant, recordManualPayment, setBookingStatus, type FormState } from "../../actions";
 import { BOOKING_STATUS, PAYMENT_METHODS, btnPrimary, inputClass, money } from "../../_components/ui";
 
 export function ParticipantForm({ sessionId, unitPrice }: { sessionId: string; unitPrice: number }) {
@@ -69,7 +69,7 @@ export function ParticipantForm({ sessionId, unitPrice }: { sessionId: string; u
       </label>
       <label className="font-semibold">
         Note <span className="font-normal text-ink/55">(facultatif)</span>
-        <input name="notes" placeholder="ex. acompte de 50 %" className={inputClass} />
+        <input name="notes" placeholder="ex. chambre partagée" className={inputClass} />
       </label>
       <div className="flex flex-wrap items-center gap-4 sm:col-span-2 lg:col-span-4">
         <button disabled={pending} className={btnPrimary}>
@@ -93,7 +93,7 @@ export function BookingStatusSelect({ id, status }: { id: string; status: string
         const v = e.target.value;
         start(() => setBookingStatus(id, v));
       }}
-      className={`rounded-lg border px-2 py-1.5 text-sm font-semibold ${status === "paid" ? "border-[#1d6b36]/30 bg-[#e3f4e8] text-[#1d6b36]" : status === "pending_payment" ? "border-[#d99a00]/40 bg-sand/60" : "border-ink/15 bg-white text-ink/60"}`}
+      className={`rounded-lg border px-2 py-1.5 text-sm font-semibold ${status === "paid" ? "border-[#1d6b36]/30 bg-[#e3f4e8] text-[#1d6b36]" : status === "deposit_paid" ? "border-sky/30 bg-sky/10 text-sky-deep" : status === "pending_payment" ? "border-[#d99a00]/40 bg-sand/60" : "border-ink/15 bg-white text-ink/60"}`}
     >
       {Object.entries(BOOKING_STATUS).map(([v, l]) => (
         <option key={v} value={v}>
@@ -101,5 +101,52 @@ export function BookingStatusSelect({ id, status }: { id: string; status: string
         </option>
       ))}
     </select>
+  );
+}
+
+/** Lien à envoyer au client (WhatsApp) pour qu'il paie le solde en ligne. */
+export function BalanceLink({ reference }: { reference: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        await navigator.clipboard.writeText(`${window.location.origin}/reserver/solde?ref=${reference}`);
+        setCopied(true);
+      }}
+      className="font-semibold text-sky hover:underline"
+    >
+      {copied ? "Lien copié ✓" : "Copier le lien de paiement du solde"}
+    </button>
+  );
+}
+
+/** Paiement reçu hors du site (espèces, virement, Mobile Money direct). */
+export function ManualPaymentForm({ bookingId, remaining }: { bookingId: string; remaining: number }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(recordManualPayment, undefined);
+  return (
+    <form action={action} onSubmit={keepValues(action)} className="space-y-2 rounded-lg bg-ink/[0.03] p-2">
+      <input type="hidden" name="booking_id" value={bookingId} />
+      <label className="block font-semibold">
+        Montant reçu (FCFA)
+        <input name="amount" type="number" min={1} step={1} defaultValue={remaining || undefined} required className={inputClass} />
+      </label>
+      <label className="block font-semibold">
+        Moyen
+        <select name="method" defaultValue="cash" className={inputClass}>
+          {Object.entries(PAYMENT_METHODS).map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      <input name="note" placeholder="Note (facultatif)" className={inputClass} />
+      <button disabled={pending} className={`${btnPrimary} w-full text-sm`}>
+        {pending ? "Enregistrement…" : "Enregistrer le paiement"}
+      </button>
+      {state?.ok && <p className="font-medium text-[#1d6b36]">{state.ok}</p>}
+      {state?.error && <p className="font-medium text-[#b42318]">{state.error}</p>}
+    </form>
   );
 }

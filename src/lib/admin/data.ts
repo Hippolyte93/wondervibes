@@ -1,6 +1,7 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { FillRow, SessionRow, TripRow } from "@/lib/catalog";
+import type { PaymentRow } from "@/lib/payments/service";
 
 export type BookingRow = {
   id: string;
@@ -14,8 +15,11 @@ export type BookingRow = {
   email: string;
   phone: string;
   payment_method: string;
+  payment_plan: "deposit" | "full";
+  paid_amount: number;
+  fees_paid: number;
   notes: string | null;
-  status: "pending_payment" | "paid" | "cancelled" | "refunded";
+  status: "pending_payment" | "deposit_paid" | "paid" | "cancelled" | "refunded";
   source: "site" | "admin";
   created_at: string;
 };
@@ -114,6 +118,24 @@ export async function getSessionDetail(id: string) {
     supabase.from("bookings").select("*").eq("session_id", id).order("created_at"),
   ]);
   return { session, trip: check<TripRow | null>(trip), bookings: check<BookingRow[]>(bookings) };
+}
+
+export type AdminPayment = PaymentRow & { bookings: Pick<BookingRow, "reference" | "first_name" | "last_name" | "trip_slug"> | null };
+
+/** Derniers paiements (en ligne ou reçus à la main), avec la réservation concernée. */
+export async function listPayments(limit = 100): Promise<AdminPayment[]> {
+  return check<AdminPayment[]>(
+    await db().from("payments").select("*, bookings(reference, first_name, last_name, trip_slug)").order("created_at", { ascending: false }).limit(limit),
+  );
+}
+
+/** Paiements des réservations données, regroupés par réservation. */
+export async function paymentsByBooking(ids: string[]): Promise<Map<string, PaymentRow[]>> {
+  const map = new Map<string, PaymentRow[]>();
+  if (!ids.length) return map;
+  const rows = check<PaymentRow[]>(await db().from("payments").select("*").in("booking_id", ids).order("created_at"));
+  for (const p of rows) map.set(p.booking_id, [...(map.get(p.booking_id) ?? []), p]);
+  return map;
 }
 
 export async function listRequests(): Promise<RequestRow[]> {

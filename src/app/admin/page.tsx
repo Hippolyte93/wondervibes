@@ -125,7 +125,7 @@ export default async function DashboardPage() {
                   {titles.get(b.trip_slug) ?? b.trip_slug} · {b.travelers} pers. · {money(b.amount)}
                 </span>
                 <span className="ml-auto flex items-center gap-3">
-                  <Badge className={b.status === "paid" ? "bg-[#e3f4e8] text-[#1d6b36]" : "bg-sand text-ink/80"}>{BOOKING_STATUS[b.status]}</Badge>
+                  <Badge className={b.status === "paid" ? "bg-[#e3f4e8] text-[#1d6b36]" : b.status === "deposit_paid" ? "bg-sky/10 text-sky-deep" : "bg-sand text-ink/80"}>{BOOKING_STATUS[b.status]}</Badge>
                   {b.session_id && (
                     <Link href={`/admin/dates/${encodeURIComponent(b.session_id)}`} className="font-semibold text-sky hover:underline">
                       Voir
