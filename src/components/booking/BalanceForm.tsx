@@ -17,6 +17,8 @@ type Summary = {
   remaining: number;
   dueNow: number;
   isDeposit: boolean;
+  isPartial: boolean;
+  methods: PaymentMethod[];
   feePercent: Record<PaymentMethod, number>;
 };
 
@@ -48,6 +50,7 @@ export function BalanceForm() {
         return;
       }
       setSummary(json.summary);
+      if (json.summary?.methods && !json.summary.methods.includes(method)) setMethod(json.summary.methods[0]);
       setDone(!!json.done);
       if (json.payment?.status === "redirect") window.location.href = json.payment.paymentUrl;
       else if (withMethod) setError("Le paiement en ligne n'est pas encore activé. Écrivez-nous sur WhatsApp avec votre référence.");
@@ -120,7 +123,7 @@ export function BalanceForm() {
       ) : (
         <>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            {paymentMethods.map((m) => (
+            {paymentMethods.filter((m) => summary.methods.includes(m.id)).map((m) => (
               <label
                 key={m.id}
                 className={`cursor-pointer rounded-2xl border-2 p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-flame ${
@@ -134,6 +137,11 @@ export function BalanceForm() {
             ))}
           </div>
           <dl className="mt-4 space-y-1">
+            {summary.isPartial && (
+              <p className="text-sm text-ink/70">
+                Un paiement en ligne est plafonné : vous réglez {formatFcfa(summary.dueNow)} maintenant, le reste se paiera ensuite avec le même lien.
+              </p>
+            )}
             {summary.isDeposit && (
               <div className="flex justify-between">
                 <dt>Acompte</dt>

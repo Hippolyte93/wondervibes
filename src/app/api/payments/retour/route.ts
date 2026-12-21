@@ -9,8 +9,10 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 // puis redirige vers la page de confirmation.
 async function handle(request: Request) {
   const url = new URL(request.url);
-  const ref = (url.searchParams.get("ref") ?? "").slice(0, 20);
+  let ref = (url.searchParams.get("ref") ?? "").slice(0, 20);
   const tx = (url.searchParams.get("tx") ?? "").slice(0, 40);
+  // La référence est le début de l'identifiant de transaction : « WV-1A2B3C4D-XXXX ».
+  if (!ref) ref = tx.match(/^WV-[0-9A-F]{8}/)?.[0] ?? "";
   const supabase = getSupabaseAdmin();
   if (supabase && tx) {
     try {

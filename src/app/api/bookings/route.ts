@@ -9,6 +9,7 @@ import { startPayment, siteOrigin, type BookingForPayment } from "@/lib/payments
 import { loadPaymentSettings } from "@/lib/payments/settings";
 import type { PaymentMethod, PaymentPlan } from "@/lib/payments/types";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { formatFcfa } from "@/lib/site";
 
 const METHODS: PaymentMethod[] = ["mobile_money", "card"];
 const PLANS: PaymentPlan[] = ["deposit", "full"];
@@ -48,7 +49,8 @@ export async function POST(request: Request) {
   if (!lastName) errors.lastName = "Indiquez votre nom.";
   if (!/^\S+@\S+\.\S+$/.test(email)) errors.email = "Indiquez une adresse e-mail valide.";
   if (phone.replace(/\D/g, "").length < 8) errors.phone = "Indiquez un numéro de téléphone valide.";
-  if (!METHODS.includes(method)) errors.method = "Choisissez un moyen de paiement.";
+  const provider = getPaymentProvider();
+  if (!METHODS.includes(method) || !provider.methods.includes(method)) errors.method = "Choisissez un moyen de paiement.";
   if (!PLANS.includes(plan)) errors.plan = "Choisissez l'acompte ou le paiement total.";
   if (session?.seatsLeft !== undefined && Number.isInteger(travelers) && travelers > session.seatsLeft && !errors.sessionId)
     errors.travelers = `Il reste ${session.seatsLeft} ${session.seatsLeft > 1 ? "places" : "place"} à cette date.`;
@@ -59,13 +61,20 @@ export async function POST(request: Request) {
   const settings = await loadPaymentSettings();
   const due = planAmount(total, plan, settings);
   const { fee, charged } = quote(due, method, settings);
+  if (provider.maxAmount && charged > provider.maxAmount) {
+    const limit = formatFcfa(provider.maxAmount);
+    return NextResponse.json(
+      { errors: { plan: plan === "full" ? `Un paiement en ligne est limité à ${limit}. Choisissez l'acompte, le solde pourra se payer en plusieurs fois.` : `Un paiement en ligne est limité à ${limit}. Réduisez le nombre de voyageurs ou écrivez-nous sur WhatsApp.` } },
+      { status: 422 },
+    );
+  }
   const reference = `WV-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const description = `${trip.title} (${sessionLabel(session)}) x${travelers}`;
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
     // Sans base de données, impossible de suivre un vrai paiement : on reste en mode démo.
-    if (getPaymentProvider().name !== "demo") {
+    if (provider.name !== "demo") {
       console.error("Paiement en ligne activé mais Supabase n'est pas configuré.");
       return NextResponse.json({ error: "Le paiement en ligne est momentanément indisponible. Écrivez-nous sur WhatsApp." }, { status: 503 });
     }

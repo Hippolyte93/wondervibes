@@ -33,6 +33,16 @@ export type PaymentRow = {
   paid_at: string | null;
 };
 
+/**
+ * Part du voyage qu'on peut régler en un paiement quand le prestataire a un plafond
+ * (le montant débité, frais compris, doit rester sous le plafond).
+ */
+export function capToMax(amount: number, feePercent: number, max?: number) {
+  if (!max) return amount;
+  const room = Math.floor(max / (1 + feePercent / 100) / 5) * 5 - 5;
+  return Math.min(amount, Math.max(0, room));
+}
+
 /** Origine publique du site, pour les liens de retour et de notification. */
 export function siteOrigin(request: Request) {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin).replace(/\/$/, "");
@@ -90,7 +100,8 @@ export async function startPayment(
     description: opts.description,
     method: opts.method,
     customer: { firstName: booking.first_name, lastName: booking.last_name, email: booking.email, phone: booking.phone },
-    returnUrl: `${opts.origin}/api/payments/retour?ref=${encodeURIComponent(booking.reference)}&tx=${encodeURIComponent(transactionId)}`,
+    // Adresse courte : la nouvelle API CinetPay limite les URL à 120 caractères.
+    returnUrl: `${opts.origin}/api/payments/retour?tx=${encodeURIComponent(transactionId)}`,
     notifyUrl: `${opts.origin}/api/payments/webhook`,
   });
   if (result.status === "redirect") {

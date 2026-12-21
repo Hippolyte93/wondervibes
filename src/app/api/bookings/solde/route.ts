@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { planAmount, quote } from "@/lib/payments/pricing";
-import { startPayment, siteOrigin, type BookingForPayment } from "@/lib/payments/service";
+import { capToMax, startPayment, siteOrigin, type BookingForPayment } from "@/lib/payments/service";
+import { getPaymentProvider } from "@/lib/payments";
 import { loadPaymentSettings } from "@/lib/payments/settings";
 import type { PaymentMethod } from "@/lib/payments/types";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -41,7 +42,11 @@ export async function POST(request: Request) {
   const settings = await loadPaymentSettings();
   // Premier paiement d'une réservation avec acompte (ex. le paiement précédent a échoué) : on redemande l'acompte.
   const firstDeposit = (booking.paid_amount ?? 0) === 0 && booking.payment_plan === "deposit";
+  const provider = getPaymentProvider();
   const dueNow = firstDeposit ? planAmount(booking.amount, "deposit", settings) : remaining;
+  // Plafond du prestataire : le reste se paie alors en plusieurs fois (frais Mobile Money comptés, les plus élevés possibles).
+  const maxFee = Math.max(...provider.methods.map((m) => settings.feePercent[m]));
+  const payable = capToMax(dueNow, maxFee, provider.maxAmount);
   const trip = (await loadTrips()).find((t) => t.slug === booking.trip_slug);
   const summary = {
     reference,
@@ -52,23 +57,25 @@ export async function POST(request: Request) {
     total: booking.amount,
     paid: booking.paid_amount ?? 0,
     remaining,
-    dueNow,
+    dueNow: payable,
     isDeposit: firstDeposit && dueNow < remaining,
+    isPartial: payable < dueNow,
+    methods: provider.methods,
     feePercent: settings.feePercent,
   };
   if (booking.status === "cancelled" || booking.status === "refunded")
     return NextResponse.json({ error: "Cette réservation est annulée. Écrivez-nous sur WhatsApp." }, { status: 409 });
   if (remaining === 0) return NextResponse.json({ summary, done: true });
   if (!method) return NextResponse.json({ summary });
-  if (!METHODS.includes(method)) return NextResponse.json({ error: "Choisissez un moyen de paiement." }, { status: 422 });
+  if (!METHODS.includes(method) || !provider.methods.includes(method)) return NextResponse.json({ error: "Choisissez un moyen de paiement." }, { status: 422 });
 
-  const { fee, charged } = quote(dueNow, method, settings);
+  const { fee, charged } = quote(payable, method, settings);
   try {
     const payment = await startPayment(supabase, {
       booking,
-      kind: booking.paid_amount > 0 ? "balance" : firstDeposit && dueNow < remaining ? "deposit" : "full",
+      kind: booking.paid_amount > 0 ? "balance" : payable < remaining ? "deposit" : "full",
       method,
-      amount: dueNow,
+      amount: payable,
       fee,
       charged,
       description: `${booking.paid_amount > 0 ? "Solde" : firstDeposit ? "Acompte" : "Paiement"} ${summary.trip} ${reference}`,

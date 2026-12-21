@@ -1,7 +1,7 @@
 # Activer le paiement en ligne (CinetPay)
 
-Le site encaisse les réservations par **Mobile Money** (Mixx by Yas, Flooz, Orange, MTN, Wave…) et **carte bancaire**
-via CinetPay. Le client choisit entre un **acompte** (50 % par défaut) pour bloquer sa place et le **paiement total**.
+Le site encaisse les réservations par **Mobile Money** (Mixx by Yas, Flooz, Orange, MTN, Wave…), et par **carte bancaire**
+quand la plateforme CinetPay utilisée le permet. Le client choisit entre un **acompte** (50 % par défaut) pour bloquer sa place et le **paiement total**.
 Il peut régler le solde plus tard sur la page `/reserver/solde`.
 
 Tant que les clés CinetPay ne sont pas dans Vercel, le site reste en **mode démo** : la réservation est enregistrée
@@ -13,13 +13,22 @@ Après la mise à jour du site, relancez une fois le script [`supabase/schema.sq
 (SQL Editor > New query > coller > Run). Il ajoute la table des paiements, les réglages et le statut « Acompte payé ».
 Il ne supprime aucune donnée.
 
-## 2. Ouvrir le compte marchand CinetPay
+## 2. Ouvrir le compte CinetPay (nouvelle plateforme)
 
-1. Créez un compte sur [cinetpay.com](https://cinetpay.com) et complétez la vérification de l'entreprise (documents de
-   la société, pièce d'identité du gérant). Comptez quelques jours ouvrés.
-2. Demandez à votre conseiller d'activer **Mobile Money Togo** et la **carte bancaire**, et posez vos questions sur les
-   frais (taux selon le volume, frais de retrait).
-3. Dans le back-office, menu **Intégrations**, notez l'**API Key**, le **Site ID** et la **Secret Key**.
+Sur [cinetpay.com](https://cinetpay.com), **Se connecter** propose deux plateformes : choisissez la **Nouvelle plateforme**.
+
+1. Commencez par **Sandbox** : c'est un compte de test, aucun argent réel ne circule.
+2. Dans le tableau de bord, récupérez les identifiants API du **Togo** : l'**API key** (elle commence par `sk_test_`)
+   et l'**API password**.
+3. Plus tard, ouvrez le compte **Production** (vérification de l'entreprise : documents de la société, pièce d'identité
+   du gérant). Vous y obtiendrez une API key qui commence par `sk_live_`.
+
+À savoir sur la nouvelle plateforme :
+
+- Elle encaisse le **Mobile Money** (au Togo : T-Money/Mixx by Yas et Moov/Flooz). La carte bancaire n'apparaît pas
+  dans son API : le site ne propose donc que le Mobile Money avec elle. Demandez au support CinetPay si la carte peut
+  être activée.
+- Un paiement est plafonné à **2 500 000 FCFA**. Au-delà, le site propose l'acompte et le solde se paie en plusieurs fois.
 
 ## 3. Ajouter les clés dans Vercel
 
@@ -28,23 +37,33 @@ Il ne supprime aucune donnée.
 | Nom | Valeur |
 | --- | --- |
 | `PAYMENT_PROVIDER` | `cinetpay` |
-| `CINETPAY_API_KEY` | l'API Key |
-| `CINETPAY_SITE_ID` | le Site ID |
-| `CINETPAY_SECRET_KEY` | la Secret Key (sert à vérifier que les notifications viennent bien de CinetPay) |
+| `CINETPAY_API_KEY` | l'API key (`sk_test_…` pour tester, `sk_live_…` pour les vrais paiements) |
+| `CINETPAY_API_PASSWORD` | l'API password |
 | `NEXT_PUBLIC_SITE_URL` | l'adresse publique du site, ex. `https://wondervibes.vercel.app` |
 
-Les adresses de retour et de notification sont envoyées automatiquement à chaque paiement :
-`/api/payments/retour` et `/api/payments/webhook`. Rien à configurer côté CinetPay.
+Le site choisit tout seul le sandbox ou la production d'après le début de la clé. Les adresses de retour et de
+notification sont envoyées à chaque paiement (`/api/payments/retour` et `/api/payments/webhook`) : rien à configurer
+côté CinetPay.
 
-## 4. Tester
+Pour passer en production : remplacez simplement les deux valeurs par celles du compte Production, puis **Redeploy**.
 
-CinetPay n'a pas de bac à sable en ce moment : testez avec un vrai paiement de petit montant (créez une date de test à
-100 FCFA dans l'admin, non publiée ou supprimée ensuite).
+## 4. Tester en sandbox
 
-1. Réservez sur le site avec l'acompte, payez par Mobile Money.
-2. Vérifiez la page de confirmation : « Votre place est réservée ! ».
-3. Dans l'admin, la réservation passe à **Acompte payé**, et le paiement apparaît dans **Paiements**.
-4. Payez le solde depuis le bouton **Payer le solde** : la réservation passe à **Payé**.
+1. Réservez sur le site avec l'acompte et payez par Mobile Money.
+2. Sur la page CinetPay, utilisez un numéro de test du sandbox. La documentation CinetPay en donne pour la Côte d'Ivoire,
+   par exemple `+2250707070700` (succès) et `+2250707070703` (échec). Demandez au support les équivalents pour le Togo
+   si ceux-ci ne sont pas acceptés.
+3. Vérifiez la page de confirmation : « Votre place est réservée ! ».
+4. Dans l'admin, la réservation passe à **Acompte payé**, et le paiement apparaît dans **Paiements**.
+5. Payez le solde depuis le bouton **Payer le solde** : la réservation passe à **Payé**.
+
+Pensez à supprimer ces réservations de test (statut « Annulé ») avant d'ouvrir le site au public.
+
+## Ancienne plateforme CinetPay
+
+Le site sait aussi parler à l'ancienne plateforme (Mobile Money et carte) : mettez `CINETPAY_SITE_ID` et
+`CINETPAY_SECRET_KEY` (back-office > Intégrations) à la place de `CINETPAY_API_PASSWORD`. Elle n'a pas de sandbox :
+le test se fait avec un vrai petit paiement.
 
 ## Réglages dans l'admin (page Paiements)
 
@@ -61,7 +80,7 @@ Sur la page d'une date (Voyages et dates > Inscrits), « Paiement reçu / lien �
 
 ## Sécurité
 
-- Le client paie sur la page de CinetPay : aucun numéro de carte ne passe par le site.
+- Le client paie sur la page de CinetPay : aucun numéro de Mobile Money ou de carte ne transite par le site.
 - Une réservation n'est marquée payée qu'après vérification de la transaction auprès de CinetPay (le contenu de la
   notification seul ne suffit pas), et le montant reçu est contrôlé.
 - Une même notification reçue plusieurs fois n'est comptée qu'une fois.

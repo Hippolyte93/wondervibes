@@ -19,7 +19,20 @@ function defaultSession(trip: TripWithUpcoming | undefined, wanted?: string | nu
   return (open.find((s) => s.id === wanted) ?? open[0])?.id ?? "";
 }
 
-export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; settings: PaymentSettings }) {
+export function BookingForm({
+  trips,
+  settings,
+  methods,
+  maxAmount,
+}: {
+  trips: TripWithUpcoming[];
+  settings: PaymentSettings;
+  /** Moyens encaissables par le prestataire actif. */
+  methods: PaymentMethod[];
+  /** Plafond d'un paiement chez le prestataire, s'il y en a un. */
+  maxAmount?: number;
+}) {
+  const offered = paymentMethods.filter((m) => methods.includes(m.id));
   const router = useRouter();
   const params = useSearchParams();
   const bookable = trips.filter((t) => t.upcoming.some(isBookable));
@@ -28,7 +41,7 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
   const [tripSlug, setTripSlug] = useState(initialTrip?.slug ?? "");
   const [sessionId, setSessionId] = useState(defaultSession(initialTrip, params.get("date")));
   const [travelers, setTravelers] = useState(1);
-  const [method, setMethod] = useState<PaymentMethod>("mobile_money");
+  const [method, setMethod] = useState<PaymentMethod>(offered[0]?.id ?? "mobile_money");
   const hasDeposit = settings.depositPercent < 100;
   const [plan, setPlan] = useState<PaymentPlan>(hasDeposit ? "deposit" : "full");
   const [errors, setErrors] = useState<Errors>({});
@@ -41,6 +54,7 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
   const total = price * travelers;
   const due = planAmount(total, plan, settings);
   const { fee, charged } = quote(due, method, settings);
+  const overLimit = !!maxAmount && !!session && charged > maxAmount;
 
   function chooseTrip(slug: string) {
     setTripSlug(slug);
@@ -210,7 +224,7 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
           )}
           {err("plan")}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {paymentMethods.map((m) => (
+            {offered.map((m) => (
               <label
                 key={m.id}
                 className={`cursor-pointer rounded-2xl border-2 p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-flame ${
@@ -274,6 +288,12 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
           ) : (
             <p className="text-ink/70">Choisissez un voyage et une date pour voir le total.</p>
           )}
+          {overLimit && (
+            <p className="mt-4 rounded-xl bg-sun/25 p-3 text-sm">
+              Un paiement en ligne est limité à {formatFcfa(maxAmount!)}.{" "}
+              {plan === "full" && hasDeposit ? "Choisissez l'acompte : le solde pourra se payer en plusieurs fois." : "Réduisez le nombre de voyageurs ou écrivez-nous sur WhatsApp."}
+            </p>
+          )}
           {formError && (
             <p role="alert" className="mt-4 rounded-xl bg-[#fde8e6] p-3 text-sm font-medium text-[#b42318]">
               {formError}
@@ -281,7 +301,7 @@ export function BookingForm({ trips, settings }: { trips: TripWithUpcoming[]; se
           )}
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || overLimit}
             className="mt-6 w-full rounded-full bg-flame px-6 py-3.5 font-semibold text-white hover:bg-[#d94e00] disabled:opacity-60"
           >
             {submitting ? "Réservation en cours…" : "Réserver et payer"}

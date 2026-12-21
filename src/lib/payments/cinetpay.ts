@@ -2,7 +2,8 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { PaymentProvider, PaymentRequest, PaymentResult } from "./types";
 
-// Intégration CinetPay (guichet de paiement hébergé : Mobile Money et carte).
+// Ancienne plateforme CinetPay (API checkout v2, guichet hébergé : Mobile Money et carte).
+// Pour la nouvelle plateforme (sandbox / production), voir cinetpay-v1.ts.
 // Docs : https://docs.cinetpay.com/api/1.0-en/checkout/initialisation
 // Variables : CINETPAY_API_KEY, CINETPAY_SITE_ID, CINETPAY_SECRET_KEY (vérification des notifications).
 
@@ -26,6 +27,7 @@ export function cinetpayProvider(apiKey: string, siteId: string): PaymentProvide
 
   return {
     name: "cinetpay",
+    methods: ["mobile_money", "card"],
 
     async createPayment(req: PaymentRequest): Promise<PaymentResult> {
       const { json } = await post("/payment", {
