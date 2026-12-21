@@ -7,6 +7,7 @@ import { isBookable, nightsLabel, sessionLabel, sessionNights, sessionPrice, typ
 import { formatFcfa } from "@/lib/site";
 import { paymentMethods, type PaymentMethod, type PaymentPlan } from "@/lib/payments/types";
 import { planAmount, quote, type PaymentSettings } from "@/lib/payments/pricing";
+import { Segmented } from "./Segmented";
 
 type Errors = Partial<Record<string, string>>;
 
@@ -198,49 +199,39 @@ export function BookingForm({
 
         <fieldset>
           <legend className="font-display text-2xl font-extrabold text-sky">Paiement</legend>
-          {hasDeposit && (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Montant à payer maintenant" {...describe("plan")}>
-              {(
-                [
-                  { id: "deposit", label: `Acompte de ${settings.depositPercent} %`, hint: "Votre place est bloquée, le solde se règle avant le départ." },
-                  { id: "full", label: "Totalité du voyage", hint: "Tout est réglé en une fois." },
-                ] as const
-              ).map((p) => (
-                <label
-                  key={p.id}
-                  className={`cursor-pointer rounded-2xl border-2 p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-flame ${
-                    plan === p.id ? "border-flame bg-flame/5" : "border-ink/15 bg-white"
-                  }`}
-                >
-                  <input type="radio" name="plan" value={p.id} checked={plan === p.id} onChange={() => setPlan(p.id)} className="sr-only" />
-                  <span className="block font-display text-lg font-bold">{p.label}</span>
-                  <span className="text-sm text-ink/65">
-                    {trip && session ? `${formatFcfa(planAmount(total, p.id, settings))}. ` : ""}
-                    {p.hint}
-                  </span>
-                </label>
-              ))}
-            </div>
-          )}
-          {err("plan")}
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {offered.map((m) => (
-              <label
-                key={m.id}
-                className={`cursor-pointer rounded-2xl border-2 p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-flame ${
-                  method === m.id ? "border-flame bg-flame/5" : "border-ink/15 bg-white"
-                }`}
-              >
-                <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
-                <span className="block font-display text-lg font-bold">{m.label}</span>
-                <span className="text-sm text-ink/65">
-                  {m.hint}
-                  {settings.feePercent[m.id] > 0 && <span className="block">Frais de paiement : {settings.feePercent[m.id]} %</span>}
-                </span>
-              </label>
-            ))}
+          <div className="mt-4 space-y-5">
+            {hasDeposit && (
+              <div {...describe("plan")}>
+                <p className="mb-2 font-medium">Je paie maintenant</p>
+                <Segmented
+                  name="plan"
+                  label="Je paie maintenant"
+                  value={plan}
+                  onChange={setPlan}
+                  options={[
+                    { id: "deposit", label: `Un acompte de ${settings.depositPercent} %` },
+                    { id: "full", label: "La totalité" },
+                  ]}
+                />
+                <p className="mt-2 text-sm text-ink/65">
+                  {plan === "deposit" ? "Votre place est bloquée tout de suite, le solde se règle avant le départ." : "Tout est réglé en une fois."}
+                </p>
+                {err("plan")}
+              </div>
+            )}
+            {offered.length > 1 ? (
+              <div>
+                <p className="mb-2 font-medium">Avec</p>
+                <Segmented name="method" label="Moyen de paiement" value={method} onChange={setMethod} options={offered.map((m) => ({ id: m.id, label: m.label }))} />
+                <p className="mt-2 text-sm text-ink/65">{offered.find((m) => m.id === method)?.hint}</p>
+              </div>
+            ) : (
+              <p className="text-sm text-ink/65">
+                Paiement par <strong className="text-ink">{offered[0]?.label}</strong> : {offered[0]?.hint}
+              </p>
+            )}
+            {err("method")}
           </div>
-          {err("method")}
         </fieldset>
       </div>
 
@@ -254,35 +245,27 @@ export function BookingForm({
               <p className="mt-4 font-display text-xl font-bold">{trip.title}</p>
               <p className="text-ink/70">{session ? sessionLabel(session) : "Choisissez une date"}</p>
               <dl className="mt-4 space-y-1 border-t border-ink/10 pt-4">
-                <div className="flex justify-between">
-                  <dt>Prix par personne</dt>
-                  <dd>{session ? formatFcfa(price) : "–"}</dd>
+                <div className="flex justify-between gap-3">
+                  <dt>
+                    Total du voyage
+                    {session && (
+                      <span className="block text-sm text-ink/60">
+                        {travelers} × {formatFcfa(price)}
+                      </span>
+                    )}
+                  </dt>
+                  <dd>{session ? formatFcfa(total) : "–"}</dd>
                 </div>
-                <div className="flex justify-between">
-                  <dt>Voyageurs</dt>
-                  <dd>× {travelers}</dd>
+                <div className="flex items-baseline justify-between gap-3 border-t border-ink/10 pt-3">
+                  <dt className="font-semibold">À payer maintenant</dt>
+                  <dd className="whitespace-nowrap font-display text-xl font-extrabold">{formatFcfa(session ? charged : 0)}</dd>
                 </div>
-                <div className="flex justify-between pt-2 font-semibold">
-                  <dt>Total du voyage</dt>
-                  <dd>{formatFcfa(total)}</dd>
-                </div>
-                {session && due < total && (
-                  <div className="flex justify-between">
-                    <dt>Acompte ({settings.depositPercent} %)</dt>
-                    <dd>{formatFcfa(due)}</dd>
-                  </div>
+                {session && (fee > 0 || due < total) && (
+                  <p className="text-sm text-ink/60">
+                    {fee > 0 && `Dont ${formatFcfa(fee)} de frais de paiement. `}
+                    {due < total && `Puis ${formatFcfa(total - due)} avant le départ.`}
+                  </p>
                 )}
-                {session && fee > 0 && (
-                  <div className="flex justify-between">
-                    <dt>Frais de paiement</dt>
-                    <dd>{formatFcfa(fee)}</dd>
-                  </div>
-                )}
-                <div className="flex justify-between border-t border-ink/10 pt-2 font-display text-xl font-extrabold">
-                  <dt>À payer maintenant</dt>
-                  <dd>{formatFcfa(session ? charged : 0)}</dd>
-                </div>
-                {session && due < total && <p className="text-sm text-ink/60">Reste à régler avant le départ : {formatFcfa(total - due)}</p>}
               </dl>
             </>
           ) : (
