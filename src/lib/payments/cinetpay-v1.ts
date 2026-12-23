@@ -1,10 +1,15 @@
 import "server-only";
+import { fetch as proxiedFetch, ProxyAgent } from "undici";
 import type { PaymentProvider, PaymentRequest, PaymentResult } from "./types";
 
 // Nouvelle plateforme CinetPay (API v1) : sandbox et production.
 // Référence : SDK officiel https://www.npmjs.com/package/cinetpay-js
 // Identifiants du pays du compte (Togo) : CINETPAY_API_KEY (sk_test_… ou sk_live_…) et CINETPAY_API_PASSWORD.
 // La nouvelle plateforme n'encaisse que le Mobile Money via son API : la carte bancaire n'est pas proposée.
+//
+// CinetPay n'accepte que les serveurs dont l'IP est sur sa liste blanche, et Vercel n'a pas d'IP fixe.
+// Si CINETPAY_PROXY_URL (ou FIXIE_URL, posée par l'intégration Fixie) est défini, les appels à CinetPay,
+// et seulement eux, passent par ce relais à IP fixe. Il suffit alors de déclarer ses IP chez CinetPay.
 
 const SANDBOX = "https://api.cinetpay.net";
 const PRODUCTION = "https://api.cinetpay.co";
@@ -14,6 +19,17 @@ export const CINETPAY_V1_MAX = 2_500_000;
 const OK_CODES = new Set([200, 100, 2001, 2002]);
 const TOKEN_ERRORS = new Set([1002, 1003]);
 const FAILED = new Set(["FAILED", "EXPIRED", "INSUFFICIENT_BALANCE", "USER_IS_BLOCKED", "USER_NOT_FOUND", "OTP_EXPIRED"]);
+
+const proxyUrl = () => process.env.CINETPAY_PROXY_URL || process.env.FIXIE_URL || "";
+let proxyAgent: { url: string; agent: ProxyAgent } | null = null;
+
+/** fetch direct, ou à travers le relais à IP fixe s'il est configuré. */
+async function send(url: string, init: { method: string; headers: Record<string, string>; body?: string }) {
+  const proxy = proxyUrl();
+  if (!proxy) return fetch(url, { ...init, cache: "no-store" });
+  if (proxyAgent?.url !== proxy) proxyAgent = { url: proxy, agent: new ProxyAgent(proxy) };
+  return proxiedFetch(url, { ...init, dispatcher: proxyAgent.agent });
+}
 
 /** Jeton JWT gardé en mémoire (23 h) pour ne pas se reconnecter à chaque paiement. */
 let cachedToken: { key: string; token: string; expires: number } | null = null;
@@ -31,11 +47,10 @@ export function cinetpayV1Provider(apiKey: string, apiPassword: string): Payment
   const mode = base === PRODUCTION ? "live" : "sandbox";
 
   async function call(method: "GET" | "POST", path: string, body?: unknown, token?: string) {
-    const res = await fetch(`${base}${path}`, {
+    const res = await send(`${base}${path}`, {
       method,
       headers: { Accept: "application/json", "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,
-      cache: "no-store",
     });
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     return { http: res.status, json, code: Number(json.code) };
@@ -44,7 +59,10 @@ export function cinetpayV1Provider(apiKey: string, apiPassword: string): Payment
   async function token(force = false) {
     if (!force && cachedToken && cachedToken.key === apiKey && cachedToken.expires > Date.now()) return cachedToken.token;
     const { json } = await call("POST", "/v1/oauth/login", { api_key: apiKey, api_password: apiPassword });
-    if (typeof json.access_token !== "string") throw new Error(`CinetPay: connexion refusée (${json.code ?? "?"} ${json.status ?? ""})`);
+    if (typeof json.access_token !== "string") {
+      const hint = Number(json.code) === 2011 ? (proxyUrl() ? " : ajoutez les IP du relais à la liste blanche CinetPay" : " : IP du serveur hors liste blanche, configurez CINETPAY_PROXY_URL") : "";
+      throw new Error(`CinetPay: connexion refusée (${json.code ?? "?"} ${json.status ?? ""})${hint}`);
+    }
     cachedToken = { key: apiKey, token: json.access_token, expires: Date.now() + 23 * 3600_000 };
     return json.access_token;
   }

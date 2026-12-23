@@ -47,6 +47,21 @@ côté CinetPay.
 
 Pour passer en production : remplacez simplement les deux valeurs par celles du compte Production, puis **Redeploy**.
 
+### Liste blanche d'adresses IP (obligatoire sur la nouvelle plateforme)
+
+CinetPay refuse les appels des serveurs dont l'adresse IP n'est pas déclarée (erreur `2011 NOT_ALLOWED` dans les logs).
+Vercel n'ayant pas d'adresse fixe en offre gratuite, les appels à CinetPay passent par un relais à IP fixe, **Fixie** :
+
+1. Dans Vercel, **Integrations** (ou Marketplace), ajoutez **Fixie**, offre gratuite, et reliez-la au projet wondervibes.
+   La variable `FIXIE_URL` est créée toute seule.
+2. Dans le tableau de bord Fixie, notez les **deux adresses IP** du relais.
+3. Dans panel.cinetpay.net, section **Liste blanche IP**, ajoutez ces deux adresses (libellé « Fixie »).
+4. Dans Vercel, **Redeploy**.
+
+Seuls les appels à CinetPay passent par le relais : le reste du site n'est pas concerné. Un paiement consomme 3 à 4
+requêtes du relais (connexion, création, vérifications), l'offre gratuite de Fixie suffit pour démarrer.
+Un autre relais peut être utilisé avec la variable `CINETPAY_PROXY_URL`.
+
 ## 4. Tester en sandbox
 
 1. Réservez sur le site avec l'acompte et payez par Mobile Money.
