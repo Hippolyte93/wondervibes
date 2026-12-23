@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { sessionLabel, sessionPrice, type TripWithUpcoming } from "@/lib/trips";
 import { formatFcfa, whatsappLink } from "@/lib/site";
+import { longDate } from "@/lib/payments/pricing";
 
 const btnWhatsapp = "rounded-full bg-[#1fa855] px-6 py-3 font-semibold text-white hover:bg-[#178a45]";
 const btnOutline = "rounded-full border-2 border-ink px-6 py-3 font-semibold hover:bg-ink hover:text-cream";
@@ -68,6 +69,8 @@ export function PaymentStatus(props: {
   total: number;
   paid: number;
   status: string;
+  /** Date limite du solde (AAAA-MM-JJ), si elle est connue. */
+  balanceDeadline: string | null;
 }) {
   const { reference, tripTitle, dateLabel, travelers, total, paid, status } = props;
   const remaining = Math.max(0, total - paid);
@@ -99,13 +102,26 @@ export function PaymentStatus(props: {
           <dt>Reste à payer</dt>
           <dd>{formatFcfa(remaining)}</dd>
         </div>
+        {status === "deposit_paid" && props.balanceDeadline && (
+          <div className="flex justify-between gap-3 border-t border-ink/10 pt-2 text-[#b42318]">
+            <dt className="font-semibold">Date limite du solde</dt>
+            <dd className="font-semibold">{longDate(props.balanceDeadline)}</dd>
+          </div>
+        )}
       </dl>
 
       {status === "paid" && <p className="mt-6">Merci {props.firstName} ! Nous vous envoyons les détails du voyage sur WhatsApp.</p>}
       {status === "deposit_paid" && (
         <p className="mt-6">
-          Merci {props.firstName} ! Votre acompte est bien reçu et votre place est bloquée. Réglez le solde quand vous le souhaitez avant le
-          départ, avec votre référence et votre numéro de téléphone.
+          Merci {props.firstName} ! Votre acompte est bien reçu et votre place est bloquée.{" "}
+          {props.balanceDeadline ? (
+            <>
+              Le solde de <strong>{formatFcfa(remaining)}</strong> est à régler au plus tard le <strong>{longDate(props.balanceDeadline)}</strong>
+            </>
+          ) : (
+            <>Le solde de {formatFcfa(remaining)} est à régler avant le départ</>
+          )}
+          , avec votre référence et votre numéro de téléphone.
         </p>
       )}
       {status === "pending_payment" && (
@@ -118,14 +134,14 @@ export function PaymentStatus(props: {
       <div className="mt-8 flex flex-wrap gap-3">
         {remaining > 0 && status !== "cancelled" && status !== "refunded" && (
           <Link href={`/reserver/solde?ref=${reference}`} className={btnFlame}>
-            {status === "deposit_paid" ? "Payer le solde" : "Payer maintenant"}
+            {status === "deposit_paid" ? "Solder" : "Payer maintenant"}
           </Link>
         )}
         <a href={wa} target="_blank" rel="noopener noreferrer" className={btnWhatsapp}>
-          Nous écrire sur WhatsApp
+          WhatsApp
         </a>
         <Link href="/voyages" className={btnOutline}>
-          Voir les autres voyages
+          Autres voyages
         </Link>
       </div>
     </div>

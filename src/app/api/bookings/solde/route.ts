@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { planAmount, quote } from "@/lib/payments/pricing";
+import { balanceDeadline, depositAllowed, planAmount, quote } from "@/lib/payments/pricing";
 import { capToMax, startPayment, siteOrigin, type BookingForPayment } from "@/lib/payments/service";
 import { getPaymentProvider } from "@/lib/payments";
 import { loadPaymentSettings } from "@/lib/payments/settings";
@@ -33,21 +33,26 @@ export async function POST(request: Request) {
 
   const { data: booking } = await supabase
     .from("bookings")
-    .select("id, reference, amount, paid_amount, fees_paid, status, first_name, last_name, email, phone, trip_slug, start_date, travelers, payment_plan")
+    .select("id, reference, amount, paid_amount, fees_paid, status, first_name, last_name, email, phone, trip_slug, session_id, start_date, travelers, payment_plan")
     .eq("reference", reference)
-    .maybeSingle<BookingForPayment & { trip_slug: string; start_date: string | null; travelers: number; payment_plan: string | null }>();
+    .maybeSingle<BookingForPayment & { trip_slug: string; session_id: string | null; start_date: string | null; travelers: number; payment_plan: string | null }>();
   if (!booking || lastDigits(booking.phone) !== lastDigits(phone)) return notFound;
 
   const remaining = Math.max(0, booking.amount - (booking.paid_amount ?? 0));
   const settings = await loadPaymentSettings();
-  // Premier paiement d'une réservation avec acompte (ex. le paiement précédent a échoué) : on redemande l'acompte.
-  const firstDeposit = (booking.paid_amount ?? 0) === 0 && booking.payment_plan === "deposit";
+  const trip = (await loadTrips()).find((t) => t.slug === booking.trip_slug);
+  const session = trip?.sessions.find((s) => s.id === booking.session_id);
+  // Date limite du solde (inconnue si la date du voyage a été supprimée).
+  const deadline = session ? balanceDeadline(session.startDate, session.endDate, settings.balance) : null;
+  // Premier paiement d'une réservation avec acompte (ex. le paiement précédent a échoué) : on redemande l'acompte,
+  // sauf si la date limite du solde est passée entre-temps.
+  const firstDeposit =
+    (booking.paid_amount ?? 0) === 0 && booking.payment_plan === "deposit" && (!session || depositAllowed(session.startDate, session.endDate, settings));
   const provider = getPaymentProvider();
   const dueNow = firstDeposit ? planAmount(booking.amount, "deposit", settings) : remaining;
   // Plafond du prestataire : le reste se paie alors en plusieurs fois (frais Mobile Money comptés, les plus élevés possibles).
   const maxFee = Math.max(...provider.methods.map((m) => settings.feePercent[m]));
   const payable = capToMax(dueNow, maxFee, provider.maxAmount);
-  const trip = (await loadTrips()).find((t) => t.slug === booking.trip_slug);
   const summary = {
     reference,
     firstName: booking.first_name,
@@ -57,6 +62,7 @@ export async function POST(request: Request) {
     total: booking.amount,
     paid: booking.paid_amount ?? 0,
     remaining,
+    deadline,
     dueNow: payable,
     isDeposit: firstDeposit && dueNow < remaining,
     isPartial: payable < dueNow,

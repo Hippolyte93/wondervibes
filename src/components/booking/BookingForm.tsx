@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { isBookable, nightsLabel, sessionLabel, sessionNights, sessionPrice, type TripWithUpcoming } from "@/lib/trips";
 import { formatFcfa } from "@/lib/site";
 import { paymentMethods, type PaymentMethod, type PaymentPlan } from "@/lib/payments/types";
-import { planAmount, quote, type PaymentSettings } from "@/lib/payments/pricing";
+import { depositAllowed, planAmount, quote, type PaymentSettings } from "@/lib/payments/pricing";
 import { Segmented } from "./Segmented";
 
 type Errors = Partial<Record<string, string>>;
@@ -43,14 +43,16 @@ export function BookingForm({
   const [sessionId, setSessionId] = useState(defaultSession(initialTrip, params.get("date")));
   const [travelers, setTravelers] = useState(1);
   const [method, setMethod] = useState<PaymentMethod>(offered[0]?.id ?? "mobile_money");
-  const hasDeposit = settings.depositPercent < 100;
-  const [plan, setPlan] = useState<PaymentPlan>(hasDeposit ? "deposit" : "full");
+  const [chosenPlan, setPlan] = useState<PaymentPlan>(settings.depositPercent < 100 ? "deposit" : "full");
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const trip = bookable.find((t) => t.slug === tripSlug);
   const session = trip?.upcoming.find((s) => s.id === sessionId);
+  // Acompte proposé seulement si la date limite du solde n'est pas passée (sinon : totalité).
+  const hasDeposit = session ? depositAllowed(session.startDate, session.endDate, settings) : settings.depositPercent < 100;
+  const plan: PaymentPlan = hasDeposit ? chosenPlan : "full";
   const price = trip && session ? sessionPrice(trip, session) : 0;
   const total = price * travelers;
   const due = planAmount(total, plan, settings);
@@ -218,6 +220,9 @@ export function BookingForm({
                 </p>
                 {err("plan")}
               </div>
+            )}
+            {!hasDeposit && session && settings.depositPercent < 100 && (
+              <p className="rounded-xl bg-sun/25 p-3 text-sm">Le départ est proche : le voyage se règle en une seule fois.</p>
             )}
             {offered.length > 1 ? (
               <div>

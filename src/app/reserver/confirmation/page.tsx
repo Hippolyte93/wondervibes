@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { Confirmation, PaymentStatus } from "@/components/booking/Confirmation";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { sessionLabel } from "@/lib/trips";
+import { balanceDeadline } from "@/lib/payments/pricing";
+import { loadPaymentSettings } from "@/lib/payments/settings";
 import { getUpcomingTrips, loadTrips } from "@/lib/upcoming";
 
 export const metadata: Metadata = { title: "Réservation enregistrée", robots: { index: false } };
@@ -28,7 +30,8 @@ async function BookingResult({ searchParams }: { searchParams: PageProps<"/reser
     return <Confirmation trips={await getUpcomingTrips()} />;
   }
 
-  const trip = (await loadTrips()).find((t) => t.slug === booking.trip_slug);
+  const [trips, settings] = await Promise.all([loadTrips(), loadPaymentSettings()]);
+  const trip = trips.find((t) => t.slug === booking.trip_slug);
   const session = trip?.sessions.find((s) => s.id === booking.session_id);
   return (
     <PaymentStatus
@@ -40,6 +43,7 @@ async function BookingResult({ searchParams }: { searchParams: PageProps<"/reser
       total={booking.amount}
       paid={booking.paid_amount ?? 0}
       status={booking.status}
+      balanceDeadline={session ? balanceDeadline(session.startDate, session.endDate, settings.balance) : null}
     />
   );
 }
