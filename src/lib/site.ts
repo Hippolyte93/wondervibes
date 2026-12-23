@@ -3,7 +3,8 @@ export const site = {
   city: "Lomé, Togo",
   phone: "+228 91 89 48 18",
   phoneRaw: "22891894818",
-  email: "wondervibesgetaway@gmail.com",
+  // Adresse affichée sur le site. NEXT_PUBLIC_CONTACT_EMAIL la remplace sans toucher au code.
+  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "wondervibesgetaway@gmail.com",
   tiktokHandle: "wondervibesgetaway",
   tiktokUrl: "https://www.tiktok.com/@wondervibesgetaway",
   instagramHandle: "wondervibesgetaway_",

@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { sendRequestEmail } from "@/lib/email/request";
+import { siteOrigin } from "@/lib/payments/service";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import {
   PRO_GROUP_MAX,
@@ -93,5 +95,7 @@ export async function POST(request: Request) {
     console.error("Supabase insert failed", error.message);
     return NextResponse.json({ reference, stored: false });
   }
+  const origin = siteOrigin(request);
+  after(() => sendRequestEmail({ reference, kind, name, phone, email, message, details }, origin));
   return NextResponse.json({ reference, stored: true });
 }

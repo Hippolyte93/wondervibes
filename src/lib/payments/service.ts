@@ -1,5 +1,7 @@
 import "server-only";
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sendPaymentEmails } from "@/lib/email/payment";
 import { getPaymentProvider } from "./index";
 import type { PaymentKind, PaymentMethod, PaymentResult } from "./types";
 
@@ -114,7 +116,7 @@ export async function startPayment(
  * Relit une transaction chez le prestataire et met à jour la base. Peut être appelé plusieurs fois sans risque :
  * un paiement déjà confirmé n'est jamais compté deux fois.
  */
-export async function confirmPayment(supabase: SupabaseClient, find: { transactionId?: string; providerId?: string }) {
+export async function confirmPayment(supabase: SupabaseClient, find: { transactionId?: string; providerId?: string }, origin: string) {
   let query = supabase.from("payments").select("*");
   if (find.transactionId) query = query.eq("transaction_id", find.transactionId);
   else if (find.providerId) query = query.eq("provider_id", find.providerId);
@@ -148,6 +150,7 @@ export async function confirmPayment(supabase: SupabaseClient, find: { transacti
   if (!updated?.length) return { ...payment, status: "paid" as const };
 
   await addToBooking(supabase, payment.booking_id, payment.amount, payment.fee);
+  after(() => sendPaymentEmails(supabase, payment, origin)); // après la réponse : l'envoi ne ralentit pas le client
   return { ...payment, status: "paid" as const };
 }
 

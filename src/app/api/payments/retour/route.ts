@@ -16,7 +16,7 @@ async function handle(request: Request) {
   const supabase = getSupabaseAdmin();
   if (supabase && tx) {
     try {
-      const payment = await confirmPayment(supabase, { transactionId: tx });
+      const payment = await confirmPayment(supabase, { transactionId: tx }, siteOrigin(request));
       if (payment?.status === "paid") revalidateTag(CATALOG_TAG, "max");
     } catch (e) {
       console.error("Vérification au retour du paiement", e);
