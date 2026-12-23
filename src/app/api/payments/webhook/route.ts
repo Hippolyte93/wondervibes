@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { verifyCinetpayToken } from "@/lib/payments/cinetpay";
-import { confirmPayment } from "@/lib/payments/service";
+import { confirmPayment, siteOrigin } from "@/lib/payments/service";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 // Notifications de paiement (CinetPay, ancienne ou nouvelle plateforme, ou FedaPay).
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
 
   if (!find.transactionId && !find.providerId) return NextResponse.json({ received: true });
   try {
-    const payment = await confirmPayment(supabase, find);
+    const payment = await confirmPayment(supabase, find, siteOrigin(request));
     if (payment?.status === "paid") revalidateTag(CATALOG_TAG, "max");
     return NextResponse.json({ received: true, status: payment?.status ?? "unknown" });
   } catch (e) {

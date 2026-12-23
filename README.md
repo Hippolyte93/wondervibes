@@ -10,6 +10,7 @@ Site de l'agence de voyages WonderVibes Getaway (Lomé, Togo).
 - Supabase (prévu) pour les voyages et les réservations : voir `supabase/schema.sql`
 - Un voyage peut avoir plusieurs dates de départ (sessions) : voir `docs/modele-donnees.md`
 - Paiement : mode démo par défaut, intégration FedaPay (T-Money, Flooz, carte) prête pour le sandbox
+- E-mails (paiements, demandes de devis), voir [docs/emails.md](docs/emails.md)
 - Hébergement : Vercel
 
 ## Démarrer
