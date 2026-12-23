@@ -32,6 +32,31 @@ export function PaymentSettingsForm({ settings }: { settings: PaymentSettings })
         {err("fee_card")}
         <span className={hint}>Ajoutés au montant et affichés avant le paiement.</span>
       </label>
+      <fieldset className="grid gap-5 border-t border-ink/10 pt-5 sm:col-span-3 sm:grid-cols-3">
+        <legend className="sr-only">Date limite du solde</legend>
+        <p className="font-semibold sm:col-span-3">
+          Date limite du solde
+          <span className={hint}>Affichée au client à la réservation. Passé cette date, l’acompte n’est plus proposé et le client paie la totalité.</span>
+        </p>
+        <label className="font-semibold">
+          Voyages courts : solde à payer (jours avant le départ)
+          <input name="short_days_before" type="number" min={0} max={90} step="1" defaultValue={settings.balance.shortDaysBefore} className={inputClass} aria-invalid={!!e.short_days_before} />
+          {err("short_days_before")}
+          <span className={hint}>7 = une semaine avant le départ.</span>
+        </label>
+        <label className="font-semibold">
+          Longs séjours : solde à payer (jours avant le départ)
+          <input name="long_days_before" type="number" min={0} max={90} step="1" defaultValue={settings.balance.longDaysBefore} className={inputClass} aria-invalid={!!e.long_days_before} />
+          {err("long_days_before")}
+          <span className={hint}>21 = trois semaines avant le départ.</span>
+        </label>
+        <label className="font-semibold">
+          Un séjour est long à partir de (jours)
+          <input name="long_trip_days" type="number" min={2} max={60} step="1" defaultValue={settings.balance.longTripDays} className={inputClass} aria-invalid={!!e.long_trip_days} />
+          {err("long_trip_days")}
+          <span className={hint}>Départ et retour compris : du 8 au 12 = 5 jours.</span>
+        </label>
+      </fieldset>
       <div className="flex flex-wrap items-center gap-4 sm:col-span-3">
         <button disabled={pending} className={btnPrimary}>
           {pending ? "Enregistrement…" : "Enregistrer"}

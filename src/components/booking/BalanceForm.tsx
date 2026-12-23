@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { formatFcfa } from "@/lib/site";
-import { quote, DEFAULT_PAYMENT_SETTINGS } from "@/lib/payments/pricing";
+import { quote, longDate, todayIso, DEFAULT_PAYMENT_SETTINGS } from "@/lib/payments/pricing";
 import { paymentMethods, type PaymentMethod } from "@/lib/payments/types";
 import { Segmented } from "./Segmented";
 
@@ -16,6 +16,8 @@ type Summary = {
   total: number;
   paid: number;
   remaining: number;
+  /** Date limite du solde (AAAA-MM-JJ), si elle est connue. */
+  deadline: string | null;
   dueNow: number;
   isDeposit: boolean;
   isPartial: boolean;
@@ -119,6 +121,13 @@ export function BalanceForm() {
           <dd>{formatFcfa(summary.remaining)}</dd>
         </div>
       </dl>
+      {!done && summary.deadline && !summary.isDeposit && (
+        <p className={`mt-3 rounded-xl p-3 text-sm ${summary.deadline < todayIso() ? "bg-[#fde8e6] font-medium text-[#b42318]" : "bg-cream/70"}`}>
+          {summary.deadline < todayIso()
+            ? `La date limite du solde était le ${longDate(summary.deadline)}. Réglez-le au plus vite ou écrivez-nous sur WhatsApp.`
+            : `À régler au plus tard le ${longDate(summary.deadline)}.`}
+        </p>
+      )}
 
       {done ? (
         <p className="mt-6 rounded-xl bg-[#e3f4e8] p-4 font-medium text-[#1d6b36]">Cette réservation est entièrement réglée. Merci !</p>

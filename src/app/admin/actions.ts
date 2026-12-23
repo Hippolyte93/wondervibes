@@ -361,8 +361,19 @@ export async function savePaymentSettings(_: FormState, fd: FormData): Promise<F
   if (!Number.isFinite(deposit) || deposit < 1 || deposit > 100) errors.deposit_percent = "Entre 1 et 100 %.";
   if (!Number.isFinite(mm) || mm < 0 || mm > 20) errors.fee_mobile_money = "Entre 0 et 20 %.";
   if (!Number.isFinite(card) || card < 0 || card > 20) errors.fee_card = "Entre 0 et 20 %.";
+  const longTripDays = num("long_trip_days");
+  const shortDaysBefore = num("short_days_before");
+  const longDaysBefore = num("long_days_before");
+  const whole = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
+  if (!whole(longTripDays, 2, 60)) errors.long_trip_days = "Un nombre de jours entre 2 et 60.";
+  if (!whole(shortDaysBefore, 0, 90)) errors.short_days_before = "Un nombre de jours entre 0 et 90.";
+  if (!whole(longDaysBefore, 0, 90)) errors.long_days_before = "Un nombre de jours entre 0 et 90.";
   if (Object.keys(errors).length) return { errors };
-  const value = cleanSettings({ depositPercent: deposit, feePercent: { mobile_money: mm, card } });
+  const value = cleanSettings({
+    depositPercent: deposit,
+    feePercent: { mobile_money: mm, card },
+    balance: { longTripDays, shortDaysBefore, longDaysBefore },
+  });
   const { error } = await db().from("settings").upsert({ key: "payments", value, updated_at: new Date().toISOString() });
   if (error) return { error: `${error.message}. Avez-vous relancé supabase/schema.sql après la mise à jour du site ?` };
   updateTag(PAYMENT_SETTINGS_TAG);

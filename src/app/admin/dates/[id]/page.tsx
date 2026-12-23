@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
 import { attempt, getSessionDetail, paymentsByBooking } from "@/lib/admin/data";
 import { AdminShell, DbError, Badge, Card, cashedAmount, dateRange, dateTime, FillBar, money, PageTitle, PAYMENT_KIND, PAYMENT_METHODS, PAYMENT_STATUS, SESSION_STATUS, StatTile, btnGhost } from "../../_components/ui";
+import { balanceDeadline, longDate, todayIso } from "@/lib/payments/pricing";
+import { loadPaymentSettings } from "@/lib/payments/settings";
 import { BalanceLink, BookingStatusSelect, ManualPaymentForm, ParticipantForm } from "./ParticipantForm";
 
 export const metadata: Metadata = { title: "Inscrits" };
@@ -33,6 +35,7 @@ export default async function SessionPage({ params }: PageProps<"/admin/dates/[i
   const expected = active.reduce((n, b) => n + b.amount, 0);
   const left = session.seats_total == null ? null : Math.max(0, session.seats_total - paid - pending);
   const unit = session.price_fcfa ?? trip?.price_fcfa ?? 0;
+  const deadline = balanceDeadline(session.start_date, session.end_date, (await loadPaymentSettings()).balance);
 
   return (
     <AdminShell email={admin.email} current="/admin/voyages">
@@ -41,9 +44,12 @@ export default async function SessionPage({ params }: PageProps<"/admin/dates/[i
           Télécharger la liste (Excel)
         </a>
       </PageTitle>
-      <div className="-mt-3 mb-6 flex items-center gap-3">
+      <div className="-mt-3 mb-6 flex flex-wrap items-center gap-3">
         <Badge className={SESSION_STATUS[session.status].className}>{SESSION_STATUS[session.status].label}</Badge>
         <span className="text-sm text-ink/60">{money(unit)} par personne</span>
+        <span className={`text-sm ${deadline < todayIso() ? "font-medium text-[#b42318]" : "text-ink/60"}`}>
+          Solde dû au plus tard le {longDate(deadline)}
+        </span>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

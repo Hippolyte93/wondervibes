@@ -7,6 +7,7 @@ import { getPaymentProvider } from "@/lib/payments";
 import { planAmount, quote } from "@/lib/payments/pricing";
 import { startPayment, siteOrigin, type BookingForPayment } from "@/lib/payments/service";
 import { loadPaymentSettings } from "@/lib/payments/settings";
+import { depositAllowed } from "@/lib/payments/pricing";
 import type { PaymentMethod, PaymentPlan } from "@/lib/payments/types";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { formatFcfa } from "@/lib/site";
@@ -59,12 +60,16 @@ export async function POST(request: Request) {
   // Les montants sont toujours recalculés côté serveur.
   const total = sessionPrice(trip, session) * travelers;
   const settings = await loadPaymentSettings();
+  // Passé la date limite du solde, l'acompte n'est plus proposé.
+  const canDeposit = depositAllowed(session.startDate, session.endDate, settings);
+  if (plan === "deposit" && !canDeposit)
+    return NextResponse.json({ errors: { plan: "Le départ est proche : le voyage se règle en une seule fois." } }, { status: 422 });
   const due = planAmount(total, plan, settings);
   const { fee, charged } = quote(due, method, settings);
   if (provider.maxAmount && charged > provider.maxAmount) {
     const limit = formatFcfa(provider.maxAmount);
     return NextResponse.json(
-      { errors: { plan: plan === "full" ? `Un paiement en ligne est limité à ${limit}. Choisissez l'acompte, le solde pourra se payer en plusieurs fois.` : `Un paiement en ligne est limité à ${limit}. Réduisez le nombre de voyageurs ou écrivez-nous sur WhatsApp.` } },
+      { errors: { plan: plan === "full" && canDeposit ? `Un paiement en ligne est limité à ${limit}. Choisissez l'acompte, le solde pourra se payer en plusieurs fois.` : `Un paiement en ligne est limité à ${limit}. Réduisez le nombre de voyageurs ou écrivez-nous sur WhatsApp.` } },
       { status: 422 },
     );
   }
