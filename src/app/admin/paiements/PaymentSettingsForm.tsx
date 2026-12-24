@@ -36,7 +36,7 @@ export function PaymentSettingsForm({ settings }: { settings: PaymentSettings })
         <legend className="sr-only">Date limite du solde</legend>
         <p className="font-semibold sm:col-span-3">
           Date limite du solde
-          <span className={hint}>Affichée au client à la réservation. Passé cette date, l’acompte n’est plus proposé et le client paie la totalité.</span>
+          <span className={hint}>Montrée au client après son paiement. Passé cette date, l’acompte n’est plus proposé et le client paie la totalité.</span>
         </p>
         <label className="font-semibold">
           Voyages courts : solde à payer (jours avant le départ)

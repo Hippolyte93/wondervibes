@@ -33,6 +33,9 @@ alter table public.trips add column if not exists lon double precision;
 alter table public.trips add column if not exists updated_at timestamptz not null default now();
 -- Photos d'ambiance de la destination : [{"src", "alt", "width", "height"}]. Null = photos prévues dans le code.
 alter table public.trips add column if not exists ambiance jsonb;
+-- Acompte et date limite du solde propres au voyage : {"depositPercent", "balanceDaysBefore"} (chaque clé facultative).
+-- Null = réglages par défaut (admin > Paiements).
+alter table public.trips add column if not exists payment jsonb;
 
 -- ─── Dates (sessions) d'un voyage ───────────────────────────────────────────
 -- Un même voyage peut partir plusieurs fois dans l'année.

@@ -32,7 +32,11 @@ export default async function PaymentsPage() {
         </p>
       )}
 
-      <Card title="Réglages">
+      <Card title="Réglages par défaut">
+        <p className="-mt-1 mb-4 max-w-3xl text-sm text-ink/65">
+          Les frais s’appliquent à tous les voyages. L’acompte et la date limite du solde s’appliquent aux voyages qui n’ont pas leurs propres
+          réglages : chaque voyage peut avoir les siens, dans sa fiche (Voyages &gt; un voyage &gt; Paiement).
+        </p>
         <PaymentSettingsForm settings={settings} />
       </Card>
 

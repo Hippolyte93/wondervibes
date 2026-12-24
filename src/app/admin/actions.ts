@@ -7,7 +7,7 @@ import { CATALOG_TAG } from "@/lib/catalog";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { cleanAmbiance } from "@/lib/photos";
 import { trips as staticTrips } from "@/lib/trips";
-import { cleanSettings } from "@/lib/payments/pricing";
+import { cleanSettings, cleanTripPayment, type TripPaymentRules } from "@/lib/payments/pricing";
 import { addToBooking } from "@/lib/payments/service";
 import { PAYMENT_SETTINGS_TAG } from "@/lib/payments/settings";
 
@@ -79,6 +79,16 @@ export async function saveTrip(_: FormState, fd: FormData): Promise<FormState> {
   if (!country) errors.country = "Indiquez le pays.";
   if (!Number.isInteger(price) || price <= 0) errors.price = "Indiquez un prix en FCFA, sans espace ni point.";
   if ((lat || lon) && (isNaN(Number(lat)) || isNaN(Number(lon)))) errors.lat = "Latitude et longitude doivent être des nombres.";
+  // Réglages de paiement propres au voyage (champ envoyé seulement si la colonne existe).
+  let payment: TripPaymentRules | null = null;
+  if (fd.has("payment_ready")) {
+    // Champ vide = réglage par défaut.
+    const deposit = text(fd, "pay_deposit").replace(",", ".");
+    const days = text(fd, "pay_days");
+    if (deposit && !(Number(deposit) >= 1 && Number(deposit) <= 100)) errors.pay_deposit = "Entre 1 et 100 %, ou vide.";
+    if (days && !(Number.isInteger(Number(days)) && Number(days) >= 0 && Number(days) <= 90)) errors.pay_days = "Un nombre de jours entre 0 et 90, ou vide.";
+    payment = cleanTripPayment({ depositPercent: deposit || null, balanceDaysBefore: days || null });
+  }
   if (Object.keys(errors).length) return { errors };
 
   const row = {
@@ -99,6 +109,7 @@ export async function saveTrip(_: FormState, fd: FormData): Promise<FormState> {
     updated_at: new Date().toISOString(),
     // Le champ n'est envoyé que si la colonne existe dans la base (voir hasAmbianceColumn).
     ...(fd.has("ambiance") ? { ambiance: parseAmbiance(fd.get("ambiance")) } : {}),
+    ...(fd.has("payment_ready") ? { payment } : {}),
   };
 
   const supabase = db();

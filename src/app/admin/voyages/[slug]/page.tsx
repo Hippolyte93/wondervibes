@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
-import { AMBIANCE_SQL, attempt, getTrip, sqlEditorUrl, todayIso } from "@/lib/admin/data";
+import { AMBIANCE_SQL, PAYMENT_SQL, attempt, getTrip, sqlEditorUrl, todayIso } from "@/lib/admin/data";
+import { cleanTripPayment } from "@/lib/payments/pricing";
+import { loadPaymentSettings } from "@/lib/payments/settings";
 import { codeAmbiance, codeGallery } from "@/lib/catalog";
 import { cleanAmbiance } from "@/lib/photos";
 import { AdminShell, DbError, Badge, Card, dateRange, FillBar, FillLegend, money, PageTitle, SESSION_STATUS, btnGhost } from "../../_components/ui";
@@ -26,6 +28,8 @@ export default async function EditTripPage({ params, searchParams }: PageProps<"
   const trip = loaded.data;
   if (!trip) notFound();
   const today = todayIso();
+  const { depositPercent, balance } = await loadPaymentSettings();
+  const defaults = { depositPercent, ...balance };
   const upcoming = trip.sessions.filter((s) => s.end_date >= today);
   const past = trip.sessions.filter((s) => s.end_date < today);
 
@@ -100,6 +104,12 @@ export default async function EditTripPage({ params, searchParams }: PageProps<"
           "ambiance" in trip
             ? { ready: true, photos: cleanAmbiance(trip.ambiance) ?? codeAmbiance(trip.slug) }
             : { ready: false, sql: AMBIANCE_SQL, editorUrl: sqlEditorUrl() }
+        }
+        payment={
+          // Même principe : la clé `payment` n'existe que si la colonne a été créée.
+          "payment" in trip
+            ? { ready: true, rules: cleanTripPayment(trip.payment), defaults }
+            : { ready: false, sql: PAYMENT_SQL, editorUrl: sqlEditorUrl(), defaults }
         }
       />
 

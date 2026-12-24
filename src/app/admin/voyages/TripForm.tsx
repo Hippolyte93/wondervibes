@@ -5,6 +5,7 @@ import { useActionState, useState, type ReactNode } from "react";
 import { prepareUpload, saveTrip, type FormState } from "../actions";
 import type { TripRow } from "@/lib/catalog";
 import type { Photo } from "@/lib/photos";
+import type { TripPaymentRules } from "@/lib/payments/pricing";
 import { btnGhost, btnPrimary, inputClass } from "../_components/ui";
 
 function Field({ label, hint, error, name, children }: { label: string; hint?: string; error?: string; name: string; children: ReactNode }) {
@@ -252,6 +253,88 @@ function AmbianceField({ slug, initial }: { slug: string; initial: Photo[] }) {
   );
 }
 
+/** Réglages par défaut (page Paiements), rappelés dans la fiche du voyage. */
+export type PaymentDefaults = { depositPercent: number; shortDaysBefore: number; longDaysBefore: number; longTripDays: number };
+
+export type PaymentSetup =
+  | { ready: true; rules: TripPaymentRules | null; defaults: PaymentDefaults }
+  | { ready: false; sql: string; editorUrl: string | null; defaults: PaymentDefaults };
+
+/** Acompte et date limite du solde du voyage. Champ vide = réglage par défaut. */
+function PaymentField({ setup, errors }: { setup: PaymentSetup; errors: Record<string, string> }) {
+  const d = setup.defaults;
+  const rules = setup.ready ? setup.rules : null;
+  const defaultDays =
+    d.shortDaysBefore === d.longDaysBefore ? `${d.shortDaysBefore}` : `${d.shortDaysBefore}, ou ${d.longDaysBefore} dès ${d.longTripDays} jours de voyage,`;
+  const hint = "mt-1 block text-xs font-normal text-ink/60";
+  const err = (n: string) => errors[n] && <span className="mt-1 block text-xs font-medium text-[#b42318]">{errors[n]}</span>;
+
+  return (
+    <section className="rounded-2xl border border-ink/10 bg-white p-5 text-sm" aria-labelledby="paiement-voyage">
+      <h3 id="paiement-voyage" className="font-display text-lg font-bold text-ink">
+        Paiement
+      </h3>
+      {!setup.ready ? (
+        <div className="mt-2 rounded-xl border border-[#e8c46a] bg-[#fff8e6] p-4">
+          <p className="max-w-3xl text-ink/75">
+            Pour régler l&apos;acompte et la date limite du solde de ce voyage, lancez une fois cette ligne dans l&apos;éditeur SQL de Supabase,
+            puis rechargez la page. En attendant, le voyage suit les réglages par défaut : acompte de {d.depositPercent} %, solde dû {defaultDays}{" "}
+            jours avant le départ.
+          </p>
+          <code className="mt-2 inline-block rounded-lg bg-white px-3 py-2 font-mono text-[13px] text-ink">{setup.sql}</code>
+          {setup.editorUrl && (
+            <a href={setup.editorUrl} target="_blank" rel="noopener noreferrer" className="ml-3 font-semibold text-sky underline underline-offset-2">
+              Ouvrir l&apos;éditeur SQL ↗
+            </a>
+          )}
+        </div>
+      ) : (
+        <>
+          <input type="hidden" name="payment_ready" value="1" />
+          <div className="mt-3 grid gap-5 sm:grid-cols-2 lg:max-w-3xl">
+            <label className="font-semibold">
+              Acompte pour réserver (%)
+              <input
+                name="pay_deposit"
+                type="number"
+                min={1}
+                max={100}
+                step="1"
+                defaultValue={rules?.depositPercent ?? ""}
+                placeholder={`Par défaut : ${d.depositPercent}`}
+                className={inputClass}
+                aria-invalid={!!errors.pay_deposit}
+              />
+              {err("pay_deposit")}
+              <span className={hint}>100 = paiement total obligatoire.</span>
+            </label>
+            <label className="font-semibold">
+              Solde à payer (jours avant le départ)
+              <input
+                name="pay_days"
+                type="number"
+                min={0}
+                max={90}
+                step="1"
+                defaultValue={rules?.balanceDaysBefore ?? ""}
+                placeholder={`Par défaut : ${defaultDays.replace(/,$/, "")}`}
+                className={inputClass}
+                aria-invalid={!!errors.pay_days}
+              />
+              {err("pay_days")}
+              <span className={hint}>7 = une semaine, 21 = trois semaines.</span>
+            </label>
+          </div>
+          <p className="mt-3 text-ink/60">
+            Laissez un champ vide pour garder le réglage par défaut (page Paiements). Ces réglages valent pour toutes les dates du voyage. La date
+            limite est montrée au client après son paiement ; passé cette date, l&apos;acompte n&apos;est plus proposé.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** Affiché tant que la colonne `ambiance` n'existe pas dans la base. */
 function AmbianceSetupNotice({ sql, editorUrl }: { sql: string; editorUrl: string | null }) {
   const [copied, setCopied] = useState(false);
@@ -286,7 +369,7 @@ function AmbianceSetupNotice({ sql, editorUrl }: { sql: string; editorUrl: strin
   );
 }
 
-export function TripForm({ trip, gallery, ambiance }: { trip?: TripRow; gallery?: string[]; ambiance: AmbianceSetup }) {
+export function TripForm({ trip, gallery, ambiance, payment }: { trip?: TripRow; gallery?: string[]; ambiance: AmbianceSetup; payment: PaymentSetup }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveTrip, undefined);
   const [title, setTitle] = useState(trip?.title ?? "");
   const e = state?.errors ?? {};
@@ -348,6 +431,8 @@ export function TripForm({ trip, gallery, ambiance }: { trip?: TripRow; gallery?
           </label>
         </div>
       </div>
+
+      <PaymentField setup={payment} errors={e} />
 
       {ambiance.ready ? <AmbianceField slug={slug} initial={ambiance.photos} /> : <AmbianceSetupNotice sql={ambiance.sql} editorUrl={ambiance.editorUrl} />}
 

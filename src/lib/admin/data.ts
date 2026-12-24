@@ -99,6 +99,15 @@ export async function hasAmbianceColumn(): Promise<boolean> {
   return !(error && (error.code === "42703" || /ambiance/.test(error.message ?? "")));
 }
 
+/** SQL à lancer une fois dans Supabase pour régler l'acompte et la date limite du solde voyage par voyage. */
+export const PAYMENT_SQL = "alter table public.trips add column if not exists payment jsonb;";
+
+/** Vrai si la colonne `payment` existe. */
+export async function hasPaymentColumn(): Promise<boolean> {
+  const { error } = await db().from("trips").select("payment").limit(1);
+  return !(error && (error.code === "42703" || /payment/.test(error.message ?? "")));
+}
+
 /** Lien vers l'éditeur SQL du projet Supabase (déduit de SUPABASE_URL), ou null. */
 export function sqlEditorUrl(): string | null {
   const ref = process.env.SUPABASE_URL?.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
