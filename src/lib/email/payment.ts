@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { balanceDeadline, longDate, todayIso } from "@/lib/payments/pricing";
+import { balanceDeadline, longDate, settingsForTrip, todayIso } from "@/lib/payments/pricing";
 import type { PaymentRow } from "@/lib/payments/service";
 import { loadPaymentSettings } from "@/lib/payments/settings";
 import { formatFcfa, whatsappLink } from "@/lib/site";
@@ -47,9 +47,9 @@ export async function sendPaymentEmails(supabase: SupabaseClient, payment: Payme
     const session = trip?.sessions.find((s) => s.id === b.session_id);
     const tripTitle = trip?.title ?? b.trip_slug;
     const remaining = Math.max(0, b.amount - b.paid_amount);
-    // Même calcul que la page de confirmation, avec les réglages de l'admin.
+    // Même calcul que la page de confirmation, avec les réglages du voyage (ou ceux par défaut).
     const deadline =
-      session && b.status === "deposit_paid" ? balanceDeadline(session.startDate, session.endDate, (await loadPaymentSettings()).balance) : null;
+      session && b.status === "deposit_paid" ? balanceDeadline(session.startDate, session.endDate, settingsForTrip(await loadPaymentSettings(), trip).balance) : null;
     const deadlineText = !deadline
       ? ""
       : deadline < todayIso()

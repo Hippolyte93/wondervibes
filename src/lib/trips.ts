@@ -1,4 +1,5 @@
 import { agencyAmbiance, type Photo } from "./photos";
+import type { TripPaymentRules } from "./payments/pricing";
 
 // Données des voyages, reprises des affiches WonderVibes Getaway.
 // Plus tard, elles pourront venir de la table `trips` de Supabase (voir supabase/schema.sql).
@@ -21,6 +22,8 @@ export type Trip = {
   coords: { lat: number; lon: number };
   /** Photos d'ambiance de la destination (section « L'ambiance de la destination »), modifiables dans l'admin. */
   ambiance: Photo[];
+  /** Acompte et date limite du solde propres à ce voyage ; absent = réglages par défaut (admin > Paiements). */
+  payment?: TripPaymentRules;
 };
 
 export type SessionStatus = "open" | "full" | "cancelled";

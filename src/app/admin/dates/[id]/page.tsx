@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
 import { attempt, getSessionDetail, paymentsByBooking } from "@/lib/admin/data";
 import { AdminShell, DbError, Badge, Card, cashedAmount, dateRange, dateTime, FillBar, money, PageTitle, PAYMENT_KIND, PAYMENT_METHODS, PAYMENT_STATUS, SESSION_STATUS, StatTile, btnGhost } from "../../_components/ui";
-import { balanceDeadline, longDate, todayIso } from "@/lib/payments/pricing";
+import { balanceDeadline, cleanTripPayment, longDate, settingsForTrip, todayIso } from "@/lib/payments/pricing";
 import { loadPaymentSettings } from "@/lib/payments/settings";
 import { BalanceLink, BookingStatusSelect, ManualPaymentForm, ParticipantForm } from "./ParticipantForm";
 
@@ -35,7 +35,11 @@ export default async function SessionPage({ params }: PageProps<"/admin/dates/[i
   const expected = active.reduce((n, b) => n + b.amount, 0);
   const left = session.seats_total == null ? null : Math.max(0, session.seats_total - paid - pending);
   const unit = session.price_fcfa ?? trip?.price_fcfa ?? 0;
-  const deadline = balanceDeadline(session.start_date, session.end_date, (await loadPaymentSettings()).balance);
+  const deadline = balanceDeadline(
+    session.start_date,
+    session.end_date,
+    settingsForTrip(await loadPaymentSettings(), { payment: cleanTripPayment(trip?.payment) }).balance,
+  );
 
   return (
     <AdminShell email={admin.email} current="/admin/voyages">

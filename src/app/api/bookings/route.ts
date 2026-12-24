@@ -4,10 +4,9 @@ import { CATALOG_TAG } from "@/lib/catalog";
 import { isBookable, sessionLabel, sessionPrice, withUpcoming } from "@/lib/trips";
 import { loadTrips, todayIso } from "@/lib/upcoming";
 import { getPaymentProvider } from "@/lib/payments";
-import { planAmount, quote } from "@/lib/payments/pricing";
 import { startPayment, siteOrigin, type BookingForPayment } from "@/lib/payments/service";
 import { loadPaymentSettings } from "@/lib/payments/settings";
-import { depositAllowed } from "@/lib/payments/pricing";
+import { depositAllowed, planAmount, quote, settingsForTrip } from "@/lib/payments/pricing";
 import type { PaymentMethod, PaymentPlan } from "@/lib/payments/types";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { formatFcfa } from "@/lib/site";
@@ -59,7 +58,7 @@ export async function POST(request: Request) {
 
   // Les montants sont toujours recalculés côté serveur.
   const total = sessionPrice(trip, session) * travelers;
-  const settings = await loadPaymentSettings();
+  const settings = settingsForTrip(await loadPaymentSettings(), trip);
   // Passé la date limite du solde, l'acompte n'est plus proposé.
   const canDeposit = depositAllowed(session.startDate, session.endDate, settings);
   if (plan === "deposit" && !canDeposit)

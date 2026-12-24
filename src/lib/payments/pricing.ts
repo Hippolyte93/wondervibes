@@ -30,6 +30,44 @@ const clampPercent = (v: unknown, fallback: number, min = 0, max = 100) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback;
 };
 
+/** Réglages propres à un voyage. Chaque valeur absente = réglage par défaut de l'admin. */
+export type TripPaymentRules = {
+  /** Acompte en % pour ce voyage. */
+  depositPercent?: number;
+  /** Solde dû ce nombre de jours avant le départ, quelle que soit la durée du voyage. */
+  balanceDaysBefore?: number;
+};
+
+const cleanBalance = (r: Partial<BalanceRule> | undefined, d: BalanceRule): BalanceRule => ({
+  longTripDays: Math.round(clampPercent(r?.longTripDays, d.longTripDays, 2, 60)),
+  shortDaysBefore: Math.round(clampPercent(r?.shortDaysBefore, d.shortDaysBefore, 0, 90)),
+  longDaysBefore: Math.round(clampPercent(r?.longDaysBefore, d.longDaysBefore, 0, 90)),
+});
+
+const validNumber = (v: unknown) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+
+/** Nettoie les réglages d'un voyage lus en base ; null si le voyage suit entièrement les réglages par défaut. */
+export function cleanTripPayment(raw: unknown): TripPaymentRules | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const out: TripPaymentRules = {};
+  if (validNumber(r.depositPercent)) out.depositPercent = clampPercent(r.depositPercent, 50, 1, 100);
+  if (validNumber(r.balanceDaysBefore)) out.balanceDaysBefore = Math.round(clampPercent(r.balanceDaysBefore, 7, 0, 90));
+  return Object.keys(out).length ? out : null;
+}
+
+/** Réglages qui s'appliquent à un voyage : les siens s'il en a, sinon ceux par défaut. Les frais restent communs. */
+export function settingsForTrip(settings: PaymentSettings, trip?: { payment?: TripPaymentRules | null } | null): PaymentSettings {
+  const p = trip?.payment;
+  if (!p) return settings;
+  const days = p.balanceDaysBefore;
+  return {
+    ...settings,
+    depositPercent: p.depositPercent ?? settings.depositPercent,
+    balance: days === undefined ? settings.balance : { ...settings.balance, shortDaysBefore: days, longDaysBefore: days },
+  };
+}
+
 /** Nettoie des réglages lus en base (valeurs manquantes ou hors bornes → valeurs par défaut). */
 export function cleanSettings(raw: unknown): PaymentSettings {
   const r = (raw ?? {}) as Partial<PaymentSettings>;
@@ -40,11 +78,7 @@ export function cleanSettings(raw: unknown): PaymentSettings {
       mobile_money: clampPercent(r.feePercent?.mobile_money, d.feePercent.mobile_money, 0, 20),
       card: clampPercent(r.feePercent?.card, d.feePercent.card, 0, 20),
     },
-    balance: {
-      longTripDays: Math.round(clampPercent(r.balance?.longTripDays, d.balance.longTripDays, 2, 60)),
-      shortDaysBefore: Math.round(clampPercent(r.balance?.shortDaysBefore, d.balance.shortDaysBefore, 0, 90)),
-      longDaysBefore: Math.round(clampPercent(r.balance?.longDaysBefore, d.balance.longDaysBefore, 0, 90)),
-    },
+    balance: cleanBalance(r.balance, d.balance),
   };
 }
 

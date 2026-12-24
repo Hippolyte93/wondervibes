@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { balanceDeadline, depositAllowed, planAmount, quote } from "@/lib/payments/pricing";
+import { balanceDeadline, depositAllowed, planAmount, quote, settingsForTrip } from "@/lib/payments/pricing";
 import { capToMax, startPayment, siteOrigin, type BookingForPayment } from "@/lib/payments/service";
 import { getPaymentProvider } from "@/lib/payments";
 import { loadPaymentSettings } from "@/lib/payments/settings";
@@ -39,8 +39,8 @@ export async function POST(request: Request) {
   if (!booking || lastDigits(booking.phone) !== lastDigits(phone)) return notFound;
 
   const remaining = Math.max(0, booking.amount - (booking.paid_amount ?? 0));
-  const settings = await loadPaymentSettings();
   const trip = (await loadTrips()).find((t) => t.slug === booking.trip_slug);
+  const settings = settingsForTrip(await loadPaymentSettings(), trip);
   const session = trip?.sessions.find((s) => s.id === booking.session_id);
   // Date limite du solde (inconnue si la date du voyage a été supprimée).
   const deadline = session ? balanceDeadline(session.startDate, session.endDate, settings.balance) : null;

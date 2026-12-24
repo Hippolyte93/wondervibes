@@ -1,6 +1,7 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { agencyAmbiance, agencyGallery, cleanAmbiance, type Photo } from "@/lib/photos";
+import { cleanTripPayment } from "@/lib/payments/pricing";
 import { trips as staticTrips, type Trip, type TripSession } from "@/lib/trips";
 
 /** Tag de cache du catalogue : l'admin l'invalide à chaque modification. */
@@ -20,6 +21,8 @@ export type TripRow = {
   gallery: string[];
   /** Photos d'ambiance ; absent tant que la colonne n'existe pas, null si jamais renseigné (photos du code). */
   ambiance?: Photo[] | null;
+  /** Réglages de paiement propres au voyage ; null = réglages par défaut. Absent tant que la colonne n'existe pas. */
+  payment?: unknown;
   lat: number | null;
   lon: number | null;
   published: boolean;
@@ -80,6 +83,7 @@ export function tripFromRow(t: TripRow, sessions: TripSession[]): Trip {
     gallery: t.gallery.length ? t.gallery : codeGallery(t.slug),
     coords: t.lat != null && t.lon != null ? { lat: t.lat, lon: t.lon } : (known?.coords ?? { lat: 6.13, lon: 1.22 }),
     ambiance: cleanAmbiance(t.ambiance) ?? codeAmbiance(t.slug),
+    payment: cleanTripPayment(t.payment) ?? undefined,
     sessions: [...sessions].sort((a, b) => a.startDate.localeCompare(b.startDate)),
   };
 }

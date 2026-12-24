@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Confirmation, PaymentStatus } from "@/components/booking/Confirmation";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { sessionLabel } from "@/lib/trips";
-import { balanceDeadline } from "@/lib/payments/pricing";
+import { balanceDeadline, settingsForTrip } from "@/lib/payments/pricing";
 import { loadPaymentSettings } from "@/lib/payments/settings";
 import { getUpcomingTrips, loadTrips } from "@/lib/upcoming";
 
@@ -43,7 +43,7 @@ async function BookingResult({ searchParams }: { searchParams: PageProps<"/reser
       total={booking.amount}
       paid={booking.paid_amount ?? 0}
       status={booking.status}
-      balanceDeadline={session ? balanceDeadline(session.startDate, session.endDate, settings.balance) : null}
+      balanceDeadline={session ? balanceDeadline(session.startDate, session.endDate, settingsForTrip(settings, trip).balance) : null}
     />
   );
 }
